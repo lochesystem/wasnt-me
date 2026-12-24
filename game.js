@@ -1,3 +1,40 @@
+// Rotate the entire stage (including the video) if native landscape lock is unavailable.
+const mobileView =
+  matchMedia("(pointer: coarse)").matches ||
+  (navigator.maxTouchPoints > 0 &&
+    (navigator.userAgentData?.mobile ||
+      /Android|iPhone|iPad|Macintosh/i.test(navigator.userAgent)));
+const portraitView = matchMedia("(orientation: portrait)");
+document.documentElement.classList.toggle("mobile", mobileView);
+async function lockLandscape() {
+  if (!mobileView) return;
+  try {
+    await window.screen.orientation.lock("landscape");
+  } catch {
+    // The portrait CSS rule keeps the same landscape layout.
+  }
+}
+if (mobileView) {
+  document.addEventListener("fullscreenchange", () => {
+    if (document.fullscreenElement) lockLandscape();
+    else window.screen.orientation?.unlock?.();
+  });
+  // A touch release provides the user activation needed by mobile browsers.
+  document.addEventListener(
+    "pointerup",
+    async () => {
+      if (document.fullscreenEnabled && !document.fullscreenElement) {
+        try {
+          await document.documentElement.requestFullscreen();
+          return;
+        } catch {}
+      }
+      lockLandscape();
+    },
+    { once: true, capture: true },
+  );
+  portraitView.addEventListener?.("change", () => touches.clear());
+}
 const canvas = document.querySelector("canvas"),
   c = canvas.getContext("2d"),
   room = new Image();
@@ -185,7 +222,7 @@ function openEditor(play = false) {
   slot = save.slot ?? save.dog;
   playAfter = play;
   poseIndex = 0;
-  screen("dogs");
+  setScene("dogs");
 }
 function price(pet) {
   const band = pet.band === 1 || pet.band === 2 ? 3 : 0;
@@ -233,11 +270,11 @@ function rename() {
   typing = working[slot].name;
   replaceName = true;
   keyIndex = 0;
-  screen("naming");
+  setScene("naming");
 }
 function endName(commit) {
   if (commit && typing.trim()) working[slot].name = typing.trim();
-  screen("dogs");
+  setScene("dogs");
   focus = 1;
 }
 const nameKeys = [
@@ -617,7 +654,7 @@ let T = 0,
   last = 0;
 const down = (a) =>
   held.has(a) || pad.has(a) || [...touches.values()].includes(a);
-function screen(m) {
+function setScene(m) {
   for (let n of ["paws", "bite", "door"]) sounds[n].pause();
   mode = m;
   focus = 0;
@@ -666,7 +703,7 @@ function start(tut = false) {
     idle: 0,
   };
   refill();
-  screen("play");
+  setScene("play");
 }
 
 const stages = [
@@ -1162,7 +1199,7 @@ function leave() {
     g.options = Array.from({ length: perks.length }, (_, i) => i)
       .sort(() => Math.random() - 0.5)
       .slice(0, 3);
-    screen("perks");
+    setScene("perks");
   }
 }
 function doneTut() {
@@ -1193,7 +1230,7 @@ function finish() {
             ? "Terror do condomínio"
             : "Falência da família";
   music.volume = 0.29;
-  screen("result");
+  setScene("result");
 }
 function update(dt) {
   if (g.arrival > 0) {
@@ -1408,7 +1445,7 @@ function home() {
       192,
       178,
       30,
-      () => screen("menu"),
+      () => setScene("menu"),
       true,
     );
   } else {
@@ -1437,15 +1474,15 @@ function home() {
               ? start(save.tutorial)
               : openEditor(true),
           () => openEditor(false),
-          () => screen("records"),
-          () => screen("help"),
-          () => screen("settings"),
+          () => setScene("records"),
+          () => setScene("help"),
+          () => setScene("settings"),
         ][i],
       ),
     );
   }
   label("TWIN TAILS", 13, 257, 12, cream, "left", 1.5);
-  label("v1.3.0", 466, 257, 10, cream, "right", 1.5);
+  label("v1.3.1", 466, 257, 10, cream, "right", 1.5);
 }
 function bar(x, y, w, value, col) {
   panel(x, y, w, 7, "#130f21", 1);
@@ -1630,7 +1667,7 @@ function world() {
 }
 
 function back() {
-  screen("menu");
+  setScene("menu");
 }
 function overlay() {
   rect(0, 0, 480, 270, "#1b0b21aa");
@@ -1659,7 +1696,7 @@ function overlay() {
     label(s, 240, 76 + i * 22, 15, col, "center", 0, 348);
   }
   if (mode == "pause") {
-    row("Continuar", 0, () => screen("play"));
+    row("Continuar", 0, () => setScene("play"));
     row("Reiniciar", 1, () => start());
     row("Menu principal", 2, back);
     if (g.step)
@@ -1732,7 +1769,7 @@ function overlay() {
         g.p[n]++;
         g.round++;
         refill();
-        screen("play");
+        setScene("play");
         say(perks[n][0]);
       });
       label(perks[n][1], 240, y + 36, 13, cream);
@@ -1818,7 +1855,7 @@ function press(a) {
   }
   unlock();
   if (mode == "title") {
-    screen("menu");
+    setScene("menu");
     sound("pop");
     return;
   }
@@ -1830,7 +1867,7 @@ function press(a) {
       return editOption(focus, a === "left" ? -1 : 1);
   }
   if (mode == "play") {
-    if (a == "pause") screen("pause");
+    if (a == "pause") setScene("pause");
     else if (g.arrival > 0) return;
     else if (a == "skip" && g.step) {
       save.tutorial = false;
@@ -1863,8 +1900,8 @@ function press(a) {
     }
   }
   if (a == "sit" || a == "pause") {
-    if (mode == "pause") screen("play");
-    else if (mode != "perks") screen(mode == "menu" ? "title" : "menu");
+    if (mode == "pause") setScene("play");
+    else if (mode != "perks") setScene(mode == "menu" ? "title" : "menu");
   }
 }
 const keys = {
@@ -1902,10 +1939,16 @@ window.onkeydown = (e) => {
   press(a);
 };
 window.onkeyup = (e) => held.delete(keys[e.code]);
+function gamePoint(e) {
+  const r = canvas.getBoundingClientRect();
+  const u = (e.clientX - r.left) / r.width,
+    v = (e.clientY - r.top) / r.height;
+  return mobileView && portraitView.matches
+    ? { x: v * 480, y: (1 - u) * 270 }
+    : { x: u * 480, y: v * 270 };
+}
 function locate(e) {
-  let r = canvas.getBoundingClientRect(),
-    x = ((e.clientX - r.left) * 480) / r.width,
-    y = ((e.clientY - r.top) * 270) / r.height;
+  const { x, y } = gamePoint(e);
   return (b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
 }
 canvas.onpointerdown = (e) => {
@@ -1921,12 +1964,8 @@ canvas.onpointerdown = (e) => {
       focus = n;
       if (mode === "naming") keyIndex = n;
       if (mode === "dogs" && n <= 9 && n !== 1) {
-        const b = buttons[n],
-          r = canvas.getBoundingClientRect();
-        editOption(
-          n,
-          ((e.clientX - r.left) * 480) / r.width < b.x + b.w * 0.25 ? -1 : 1,
-        );
+        const b = buttons[n];
+        editOption(n, gamePoint(e).x < b.x + b.w * 0.25 ? -1 : 1);
         sound("pop", 0.28);
         return;
       }
@@ -1960,7 +1999,7 @@ canvas.onpointerup =
 window.onblur = () => {
   held.clear();
   touches.clear();
-  if (mode == "play") screen("pause");
+  if (mode == "play") setScene("pause");
   music.pause();
 };
 window.onfocus = () => {
@@ -2056,7 +2095,7 @@ function endIntro() {
   intro.hidden = true;
   unmute.hidden = true;
   document.querySelector("#skip").hidden = true;
-  screen("title");
+  setScene("title");
 }
 intro.onended = intro.onerror = endIntro;
 intro.muted = !save.fx;

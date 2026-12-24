@@ -23,8 +23,10 @@
         margin: 0;
         background: #201526;
         color: #fff1cf;
-        display: grid;
-        place-content: center;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 100vh;
         height: 100dvh;
         overflow: hidden;
         font: 24px Pixel;
@@ -32,7 +34,7 @@
           env(safe-area-inset-bottom) env(safe-area-inset-left);
       }
       canvas {
-        width: min(100vw, 177.777dvh, 100%);
+        width: 100%;
         height: auto;
         aspect-ratio: 16/9;
         display: block;
@@ -40,20 +42,30 @@
         image-rendering: pixelated;
       }
       main {
-        position: relative;
-        width: min(100vw, 177.777dvh);
-        max-width: calc(
-          100vw - env(safe-area-inset-left) - env(safe-area-inset-right)
+        --w: calc(
+          100vw - env(safe-area-inset-left, 0px) -
+            env(safe-area-inset-right, 0px)
         );
+        --h: calc(
+          100vh - env(safe-area-inset-top, 0px) -
+            env(safe-area-inset-bottom, 0px)
+        );
+        flex: none;
+        position: relative;
+        width: min(var(--w), calc(var(--h) * 16 / 9));
       }
-      aside {
-        display: none;
-        text-align: center;
-        margin: 18px;
+      @supports (height: 100dvh) {
+        main {
+          --h: calc(
+            100dvh - env(safe-area-inset-top, 0px) -
+              env(safe-area-inset-bottom, 0px)
+          );
+        }
       }
       @media (orientation: portrait) {
-        aside {
-          display: block;
+        html.mobile main {
+          width: min(var(--h), calc(var(--w) * 16 / 9));
+          transform: rotate(90deg);
         }
       }
       #intro {
@@ -96,9 +108,8 @@
         <source src="art/twin-tails.mp4" type="video/mp4" /></video
       ><span id="skip">Pular ›</span>
       <button id="unmute" hidden>Ativar som</button>
-      <aside>Gire o celular para jogar de lado</aside>
     </main>
     <script src="sprites.js?v=130"></script>
-    <script src="game.js?v=130"></script>
+    <script src="game.js?v=131"></script>
   </body>
 </html>
