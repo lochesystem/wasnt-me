@@ -38,6 +38,92 @@ if (mobileView) {
 const canvas = document.querySelector("canvas"),
   c = canvas.getContext("2d"),
   room = new Image();
+// Keep the 480x270 playfield centered. Extend only scenery, never sprite or hitbox scale.
+let extraX = 0,
+  extraY = 0,
+  reach = 0;
+function resizeStage() {
+  const stage = canvas.parentElement;
+  const w = stage.clientWidth,
+    h = stage.clientHeight;
+  if (!w || !h) return;
+  const css = getComputedStyle(document.body);
+  const cutout = Math.max(
+    ...(portraitView.matches
+      ? [css.paddingTop, css.paddingBottom]
+      : [css.paddingLeft, css.paddingRight]
+    ).map(parseFloat),
+  );
+  stage.style.setProperty("--cutout", cutout + 8 + "px");
+  const scale = Math.min(Math.max(w - 2 * cutout, w * 0.8) / 480, h / 270);
+  extraX = Math.max(0, Math.round((w / scale - 480) * 1.5) / 3);
+  extraY = Math.max(0, Math.round((h / scale - 270) * 1.5) / 3);
+  reach = Math.max(0, Math.round(extraX - cutout / scale));
+  const width = 1440 + Math.round(6 * extraX),
+    height = 810 + Math.round(6 * extraY);
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
+}
+if (mobileView) {
+  resizeStage();
+  window.addEventListener("resize", resizeStage);
+  if (window.ResizeObserver) {
+    const observer = new ResizeObserver(resizeStage);
+    observer.observe(canvas.parentElement);
+    observer.observe(document.body);
+  }
+}
+const sceneX = (x) => x + ((x - 240) * extraX) / 240;
+function scenery(img, title = false) {
+  const w = 480 + 2 * extraX;
+  // Extend the shaded wall on the title screen, leaving the illustrated pets at their original aspect.
+  if (title && extraX) {
+    const split = (img.naturalWidth * 7) / 16;
+    c.drawImage(
+      img,
+      0,
+      0,
+      split,
+      img.naturalHeight,
+      -extraX,
+      0,
+      210 + 2 * extraX,
+      270,
+    );
+    c.drawImage(
+      img,
+      split,
+      0,
+      img.naturalWidth - split,
+      img.naturalHeight,
+      210 + extraX,
+      0,
+      270,
+      270,
+    );
+  } else c.drawImage(img, -extraX, 0, w, 270);
+  if (extraY) {
+    // Extend the ceiling and floor on taller tablets.
+    const slice = img.naturalHeight / 15;
+    for (const [src, dst] of [
+      [0, -extraY],
+      [img.naturalHeight - slice, 252],
+    ])
+      c.drawImage(
+        img,
+        0,
+        src,
+        img.naturalWidth,
+        slice,
+        -extraX,
+        dst,
+        w,
+        18 + extraY,
+      );
+  }
+}
 room.src = "art/sala.webp";
 const ink = "#2b192c",
   cream = "#fff2cc",
@@ -111,7 +197,9 @@ function unlock() {
 }
 function rect(x, y, w, h, col) {
   c.fillStyle = col;
-  c.fillRect(x, y, w, h);
+  if (x === 0 && y === 0 && w === 480 && h === 270)
+    c.fillRect(-extraX, -extraY, 480 + 2 * extraX, 270 + 2 * extraY);
+  else c.fillRect(x, y, w, h);
 }
 function oval(x, y, w, h, col) {
   c.fillStyle = col;
@@ -1373,7 +1461,7 @@ function btn(title, x, y, w, h, fn, primary = false) {
 }
 function base() {
   let bg = mode == "play" ? g.stage.pic : room;
-  c.drawImage(bg.naturalWidth ? bg : room, 0, 0, 480, 270);
+  scenery(bg.naturalWidth ? bg : room);
   for (let i = 0; i < 32; i++) {
     let x = (i * 39 + T * 3) % 480,
       y = 32 + ((i * 67 + T * 4) % 164);
@@ -1381,9 +1469,9 @@ function base() {
   }
   if (bg === room)
     rect(
-      127,
+      sceneX(127),
       121,
-      23,
+      sceneX(150) - sceneX(127),
       20,
       "rgba(255,250,210," + (0.06 + 0.045 * Math.sin(T * 8)) + ")",
     );
@@ -1415,11 +1503,11 @@ function logo(x, y, scale) {
   c.restore();
 }
 function home() {
-  if (cover.naturalWidth) c.drawImage(cover, 0, 0, 480, 270);
+  if (cover.naturalWidth) scenery(cover, true);
   let shade = c.createLinearGradient(0, 0, 274, 0);
   shade.addColorStop(0, "#160f23a8");
   shade.addColorStop(1, "#25102900");
-  rect(0, 0, 278, 270, shade);
+  rect(-extraX, -extraY, 278 + extraX, 270 + 2 * extraY, shade);
   for (let j = 0; j < 28; j++) {
     let x = (37 * j + T * 5) % 480,
       y = (71 * j + T * 9) % 270;
@@ -1482,13 +1570,14 @@ function home() {
     );
   }
   label("TWIN TAILS", 13, 257, 12, cream, "left", 1.5);
-  label("v1.3.1", 466, 257, 10, cream, "right", 1.5);
+  label("v1.3.2", 466, 257, 10, cream, "right", 1.5);
 }
 function bar(x, y, w, value, col) {
   panel(x, y, w, 7, "#130f21", 1);
   if (value > 0) rect(x + 1, y + 1, (w - 2) * Math.min(1, value), 5, col);
 }
 function action(a, x, y, w, h, str, active = false) {
+  if (y >= 220) x += x < 240 ? -reach : reach;
   controls[a] = { x, y, w, h };
   c.save();
   c.globalAlpha = down(a) ? 1 : 0.83;
@@ -1519,6 +1608,8 @@ function world() {
     warned = g.phase == "warn",
     o = near();
   if (warned || look) {
+    c.save();
+    c.translate(sceneX(44) - 44, 0);
     oval(44, 185, look ? 36 : 28 * (1 - g.next / g.warning), 6, "#250f2066");
     if (look) {
       let t = Math.min(1, (g.duration - g.inspect) * 6);
@@ -1545,9 +1636,10 @@ function world() {
       label("!", 46, 110 + Math.sin(T * 16) * 3, 42, gold, "center", 3);
       bar(24, 139, 45, g.next / g.warning, gold);
     }
+    c.restore();
   }
   environmentArt();
-  cat(...g.stage.spot, g.cat || warned || look);
+  cat(sceneX(g.stage.spot[0]), g.stage.spot[1], g.cat || warned || look);
   for (let b of g.bits) rect(b.x, b.y, b.w, 2, b.col);
   for (let v of g.objects) {
     let hp = things[v.i][2],
@@ -1583,7 +1675,7 @@ function world() {
   if (o && !look && !g.sitting && !g.step) {
     let [s, v, h] = things[o.i],
       x = clamp(o.x, 51, 429);
-    const catX = g.stage.spot[0];
+    const catX = sceneX(g.stage.spot[0]);
     if (Math.abs(x - catX) < 75) x = catX + (x < catX || catX > 354 ? -75 : 75);
     panel(x - 47, 125, 94, 25, ink);
     label(s + "  " + cash(v), x, 133, 12, cream, "center", 0, 87);
@@ -1943,9 +2035,11 @@ function gamePoint(e) {
   const r = canvas.getBoundingClientRect();
   const u = (e.clientX - r.left) / r.width,
     v = (e.clientY - r.top) / r.height;
-  return mobileView && portraitView.matches
-    ? { x: v * 480, y: (1 - u) * 270 }
-    : { x: u * 480, y: v * 270 };
+  const rotated = mobileView && portraitView.matches;
+  return {
+    x: ((rotated ? v : u) * canvas.width) / 3 - extraX,
+    y: ((rotated ? 1 - u : v) * canvas.height) / 3 - extraY,
+  };
 }
 function locate(e) {
   const { x, y } = gamePoint(e);
@@ -2057,7 +2151,7 @@ function frame(now) {
     }
   buttons = [];
   controls = {};
-  c.setTransform(3, 0, 0, 3, 0, 0);
+  c.setTransform(3, 0, 0, 3, extraX * 3, extraY * 3);
   c.imageSmoothingEnabled = false;
   if (g?.shake && mode == "play")
     c.translate(Math.round(rnd(-2, 2)), Math.round(rnd(-1, 1)));
