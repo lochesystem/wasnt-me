@@ -850,11 +850,27 @@ function eat(i) {
   g.susp = Math.max(0, g.susp - [0, 0, 8, 10, 15, 0, 0][n]);
   say(things[i][0] + "  •  " + snackEffects[n]);
 }
+// Progress belongs to the run, even when the four rooms repeat.
+function difficulty(round) {
+  const level = Math.min(11, round - 1);
+  return {
+    goal: [2, 4, 5][level] ?? 6,
+    warning: [2.4, 1.85, 1.5, 1.25, 1.1, 1, 0.92][level] ?? 0.85,
+    free: [9, 7, 6, 5.25, 4.75, 4.4, 4.1][level] ?? 3.8,
+    noise: 1 + 0.065 * level,
+    penalty: Math.min(54, 36 + 3 * level),
+    hazardBonus: 2 * level,
+    lead: Math.max(0.9, 1.65 - 0.12 * level),
+    delay: Math.max(1.35, 2.65 - 0.2 * level),
+    robotSpeed: 54 + 6 * level,
+    heat: Math.min(27, 16 + level),
+  };
+}
 // The environment only advances during free play. Human warnings take priority.
 function resetObstacle() {
   g.hazard = {
     t: 0,
-    wait: 2.6,
+    wait: g.rules.delay,
     active: 0,
     center: 0,
     heat: 0,
@@ -865,13 +881,14 @@ function resetObstacle() {
     blocked: false,
     flash: 0,
   };
-  g.goal = Math.min(6, 2 + g.zone + Math.floor((g.round - 1) / 4));
+  g.goal = g.rules.goal;
 }
 function cleared() {
   return g.objects.filter((o) => o.dead).length;
 }
 function alertHazard(amount, message) {
   const h = g.hazard;
+  amount += g.rules.hazardBonus;
   g.susp = Math.min(100, g.susp + amount);
   g.combo = g.chain = 0;
   h.flash = 0.65;
@@ -887,9 +904,9 @@ function obstacleStep(dt, dir) {
   if (h.lastBite > 0.32) h.heat = Math.max(0, h.heat - 46 * dt);
   if (g.step || g.phase !== "away") return;
   h.t += dt;
-  const loop = Math.min(4, Math.floor((g.round - 1) / 4));
+
   if (g.zone === 0) {
-    h.robot += dt * (49 + loop * 6) * h.dir;
+    h.robot += dt * g.rules.robotSpeed * h.dir;
     if (h.robot < 20 || h.robot > 460) {
       h.dir *= -1;
       h.robot = clamp(h.robot, 20, 460);
@@ -915,12 +932,12 @@ function obstacleStep(dt, dir) {
         alertHazard(15, "Encharcado!");
       }
       if (!h.active) {
-        h.wait = (steam ? 3.6 : 3.3) - loop * 0.16;
+        h.wait = g.rules.delay + (steam ? 0.8 : 0.5);
         h.center = 0;
       }
     } else {
       h.wait -= dt;
-      if (!h.center && h.wait <= 1.6) {
+      if (!h.center && h.wait <= g.rules.lead) {
         h.blocked = false;
         if (steam) {
           let choices = g.objects.filter((o) => !o.dead);
@@ -950,7 +967,7 @@ function obstacleBite(o, noise) {
     alertHazard(12, "Vapor!");
   }
   if (g.zone === 2) {
-    h.heat = Math.min(100, h.heat + (16 + noise * 4) * 0.8 ** g.p[1]);
+    h.heat = Math.min(100, h.heat + (g.rules.heat + noise * 4) * 0.8 ** g.p[1]);
     h.lastBite = 0;
     if (h.heat >= 100) {
       h.heat = 0;
@@ -1000,7 +1017,7 @@ function environmentArt() {
       let cx = clamp(h.center, 36, 444);
       panel(cx - 31, 89, 62, 23, ink);
       label(steam ? "VAPOR!" : "ÁGUA!", cx, 97, 12, gold);
-      bar(cx - 26, 103, 52, h.wait / 1.6, gold);
+      bar(cx - 26, 103, 52, h.wait / g.rules.lead, gold);
       label("▼", h.center, 177 + Math.sin(T * 8) * 2, 13, gold, "center", 1);
     } else {
       for (let j = 0; j < 28; j++) {
@@ -1057,6 +1074,7 @@ function objectiveHUD() {
   if (g.zone === 1 && h.center) tip = "Não morda na faixa de vapor";
   if (g.zone === 3 && h.center)
     tip = h.wet ? "Molhado • Velocidade reduzida" : "Saia da faixa de água!";
+  if (n === 7) tip = "Passe na inspeção final!";
   if (g.roomSeen >= 3 && n < g.goal && !tip)
     tip =
       g.goal - n === 1
@@ -1072,6 +1090,7 @@ function refill() {
   g.zone = (g.round - 1) % 4;
   g.stage = stages[g.zone];
   g.roomSeen = 0;
+  g.rules = difficulty(g.round);
   resetObstacle();
   g.floats = [];
   g.hit = g.chew = g.v = g.bark = g.cat = g.idle = 0;
@@ -1100,7 +1119,7 @@ function refill() {
     h: 0,
   }));
   g.arrival = g.step ? 0 : 2.1;
-  g.next = Math.max(5, 10 - g.round);
+  g.next = g.rules.free;
   g.phase = "away";
   g.inspect = 0;
   g.noisy = false;
@@ -1166,7 +1185,8 @@ function bite(o) {
   if (g.phase == "away" && !g.step)
     g.next = Math.max(
       0,
-      g.next - (g.zone == 2 ? 0.105 : 0.21) * noise * 0.7 ** p[1],
+      g.next -
+        (g.zone == 2 ? 0.105 : 0.21) * noise * g.rules.noise * 0.7 ** p[1],
     );
   if (sounds.bite.paused || sounds.bite.currentTime > 0.95) sound("bite", 0.4);
   burst(o, 3);
@@ -1212,9 +1232,9 @@ function bite(o) {
 function warn() {
   // An inspection interrupts the spray. Always telegraph a new one afterwards.
   g.hazard.center = g.hazard.active = 0;
-  g.hazard.wait = 2.6;
+  g.hazard.wait = g.rules.delay;
   g.phase = "warn";
-  g.next = g.step ? 4 : Math.max(1.65, 2.8 - g.seen * 0.055) + 0.5 * g.p[5];
+  g.next = g.step ? 4 : g.rules.warning + 0.5 * g.p[5];
   g.warning = g.next;
   g.note = 0;
   sound("door");
@@ -1225,12 +1245,13 @@ function caught() {
   if (g.p[4]) {
     g.p[4]--;
     g.blame++;
+    g.escaped = true;
     sound("meow", 0.82);
     g.cat = 3;
     say("Foi o gato!", 2);
     return;
   }
-  let penalty = g.p[10] ? 12 : 36;
+  let penalty = g.p[10] ? 12 : g.rules.penalty;
   if (g.p[10]) g.p[10]--;
   g.susp = Math.min(100, g.susp + penalty);
   g.scared = 1.2;
@@ -1243,7 +1264,7 @@ function inspect() {
   g.phase = "look";
   g.inspect = g.duration = rnd(1.45, 2.75);
   g.seen++;
-  if (!g.step) g.roomSeen++;
+  g.escaped = false;
   g.fail = !g.sitting;
   if (g.fail) caught();
   else if (g.sat <= 0.42 + 0.12 * g.p[7] && g.noisy) {
@@ -1255,6 +1276,9 @@ function inspect() {
   }
 }
 function leave() {
+  // Standing up early also fails the check. A cat charge saves it.
+  const passed = !g.fail || g.escaped;
+  if (passed && !g.step) g.roomSeen++;
   if (!g.fail) {
     g.safe++;
     g.susp = Math.max(0, g.susp - 4 - g.p[2] * 5 - (save.dog == 1 ? 5 : 0));
@@ -1264,9 +1288,9 @@ function leave() {
     g.hazard.blocked = true;
   g.phase = "away";
   g.next =
-    Math.random() < 0.14 && g.seen > 2
+    g.round >= 3 && Math.random() < Math.min(0.32, 0.1 + 0.035 * (g.round - 3))
       ? 1.4
-      : rnd(7, 11) - Math.min(4, g.seen * 0.2);
+      : g.rules.free * rnd(0.8, 1.13);
   g.noisy = false;
   music.volume = 0.29;
   if (g.step == 4) {
@@ -1280,10 +1304,13 @@ function leave() {
     g.energy = 100;
     return;
   }
-  if (
-    (g.roomSeen >= 3 && cleared() >= g.goal) ||
-    g.objects.every((o) => o.dead)
-  ) {
+  if (!passed) {
+    if (cleared() === 7 || (g.roomSeen >= 3 && cleared() >= g.goal))
+      g.next = 1.5;
+    say("Flagrante! A inspeção não contou.", 1.45);
+    return;
+  }
+  if ((g.roomSeen >= 3 && cleared() >= g.goal) || cleared() === 7) {
     g.options = Array.from({ length: perks.length }, (_, i) => i)
       .sort(() => Math.random() - 0.5)
       .slice(0, 3);
@@ -1570,7 +1597,7 @@ function home() {
     );
   }
   label("TWIN TAILS", 13, 257, 12, cream, "left", 1.5);
-  label("v1.3.2", 466, 257, 10, cream, "right", 1.5);
+  label("v1.3.3", 466, 257, 10, cream, "right", 1.5);
 }
 function bar(x, y, w, value, col) {
   panel(x, y, w, 7, "#130f21", 1);
@@ -1804,7 +1831,7 @@ function overlay() {
       "A/D ou direcional para andar • Espaço / A para morder",
       "Segure Shift / B durante toda a inspeção.",
       "E / X para latir • Q / Y para disparar os Zoomies",
-      "Bata a meta e passe por 3 inspeções ou limpe tudo!",
+      "Meta + 3 inspeções ou 7 alvos + inspeção final.",
       "Com 100% de suspeita, a brincadeira acaba.",
     ].forEach((s, i) => line(s, i));
     btn("Treinar", 94, 208, 142, 27, () => start(true));
@@ -2169,7 +2196,18 @@ function frame(now) {
       label("FASE " + g.round, 240, 99, 14, gold);
       label(g.stage.name, 240, 124, 32, cream);
       label(g.stage.hint, 240, 151, 15, teal, "center", 0, 305);
-      label(g.goal + " alvos + 3 inspeções ou limpe tudo", 240, 176, 13, cream);
+      label(g.goal + " alvos e 3 inspeções sem flagra", 240, 169, 13, cream);
+      label(
+        "Aviso de " +
+          (g.rules.warning + 0.5 * g.p[5]).toFixed(2).replace(".", ",") +
+          " s  •  Flagrante +" +
+          g.rules.penalty +
+          "%",
+        240,
+        184,
+        12,
+        gold,
+      );
       c.restore();
     }
   } else overlay();
