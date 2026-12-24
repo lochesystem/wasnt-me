@@ -758,6 +758,7 @@ function start(tut = false) {
     dir: 1,
     score: 0,
     elapsed: 0,
+    clockStart: 0,
     susp: 0,
     energy: 0,
     zoom: 0,
@@ -1056,6 +1057,17 @@ function objectiveHUD() {
   );
   for (let i = 0; i < 3; i++)
     panel(73 + i * 11, 51, 8, 8, g.roomSeen > i ? teal : "#886674", 2);
+  panel(9, 68, 104, 13, ink);
+  for (let j = 0; j < 4; j++)
+    panel(
+      14 + j * 18,
+      72,
+      15,
+      5,
+      j < g.zone ? teal : j === g.zone ? gold : "#694856",
+      1,
+    );
+  star(99, 74, 4, bosses[chapter()].color);
   if (g.phase !== "away") return;
   if (g.zone === 2) {
     panel(362, 45, 109, 22, ink);
@@ -1327,15 +1339,16 @@ function doneTut() {
 }
 function finish() {
   if (mode != "play") return;
-  g.reward = 1 + Math.floor(g.score / 700) + g.perfect;
+  g.reward = (g.won ? 30 : 0) + 1 + Math.floor(g.score / 700) + g.perfect;
   save.treats += g.reward;
   save.best = Math.max(save.best, g.score);
   save.loss += g.score;
   save.total += g.broken;
   save.games++;
   persist();
-  g.rank =
-    g.score < 400
+  g.rank = g.won
+    ? "Lenda da casa"
+    : g.score < 400
       ? "Anjinho de quatro patas"
       : g.score < 2000
         ? "Destruidor de chinelos"
@@ -1374,10 +1387,10 @@ function update(dt) {
     g[a] = Math.max(0, g[a] - dt);
   if (!g.chain) g.combo = 0;
   if (!g.step || g.step === 5) g.elapsed += dt;
-  if (g.elapsed >= 180) return finish();
+  if (!g.boss && g.elapsed - g.clockStart >= 180) return finish();
   let dir = +down("right") - down("left");
   g.sitting = down("sit");
-  obstacleStep(dt, dir);
+  if (!g.boss) obstacleStep(dt, dir);
   if (mode !== "play") return;
   g.sat = g.sitting ? g.sat + dt : 0;
   if (g.sitting) {
@@ -1395,6 +1408,7 @@ function update(dt) {
     g.v += (dir * speed - g.v) * Math.min(1, dt * 20);
     g.x = clamp(g.x + g.v * dt, 23, 456);
   }
+  if (g.boss) return bossStep(dt, dir);
   let o = near();
   if (g.step == 1 && o) g.step = 2;
   if (g.step == 2 && !o) g.step = 1;
@@ -1576,11 +1590,12 @@ function home() {
       "Recordes",
       "Como jogar",
       "Configurações",
+      "Capítulos e chefes",
     ].forEach((s, i) =>
       btn(
         s,
         41,
-        100 + i * 28,
+        98 + i * 25,
         156,
         24,
         [
@@ -1592,12 +1607,13 @@ function home() {
           () => setScene("records"),
           () => setScene("help"),
           () => setScene("settings"),
+          () => setScene("routes"),
         ][i],
       ),
     );
   }
   label("TWIN TAILS", 13, 257, 12, cream, "left", 1.5);
-  label("v1.3.3", 466, 257, 10, cream, "right", 1.5);
+  label("v1.4.0", 466, 257, 10, cream, "right", 1.5);
 }
 function bar(x, y, w, value, col) {
   panel(x, y, w, 7, "#130f21", 1);
@@ -1631,6 +1647,7 @@ function key(k) {
   }[k][device == "keys" ? 0 : device == "pad" ? 1 : 2];
 }
 function world() {
+  if (g.boss) return drawBoss();
   let look = g.phase == "look",
     warned = g.phase == "warn",
     o = near();
@@ -1735,7 +1752,7 @@ function world() {
   bar(230, 25, 85, g.zoom ? g.zoom / (6 + 2 * g.p[9]) : g.energy / 100, teal);
   panel(327, 7, 109, 32, ink);
   label(g.round + " " + g.stage.name, 333, 23, 13, cream, "left", 0, 51);
-  label(clock(180 - g.elapsed), 428, 23, 17, gold, "right");
+  label(clock(180 + g.clockStart - g.elapsed), 428, 23, 17, gold, "right");
   objectiveHUD();
   action("pause", 441, 7, 32, 32, "II");
   let text = look
@@ -1766,7 +1783,10 @@ function world() {
   }
   if (g.step > 0 && g.step < 3)
     label("▼", 220, 180 + 3 * Math.sin(6 * T), 16, gold, "center", 1.5);
-  if (!look && risk() > 1) label("x" + risk(), 54, 79, 20, gold, "center", 2);
+  if (!look && risk() > 1) label("x" + risk(), 54, 94, 20, gold, "center", 2);
+  playControls(warned, look);
+}
+function playControls(warned, look) {
   if (device == "touch") {
     action("left", 6, 224, 45, 40, "◀");
     action("right", 55, 224, 45, 40, "▶");
@@ -1801,7 +1821,14 @@ function overlay() {
       help: "Como jogar",
       settings: "Configurações",
       perks: "Escolha uma travessura",
-      result: g?.susp >= 100 ? "Pego no flagra!" : "Tempo esgotado!",
+      routes: "Capítulos e chefes",
+      brief: "CHEFE  " + (g?.boss?.i + 1),
+      chapterWin: "Chefe derrotado!",
+      result: g?.won
+        ? "Casa conquistada!"
+        : g?.susp >= 100
+          ? "Pego no flagra!"
+          : "Tempo esgotado!",
     }[mode],
     240,
     42,
@@ -1814,9 +1841,13 @@ function overlay() {
   function line(s, i, col = cream) {
     label(s, 240, 76 + i * 22, 15, col, "center", 0, 348);
   }
+  if (mode === "routes") return routeScreen();
+  if (mode === "brief" || mode === "chapterWin") return bossBrief();
   if (mode == "pause") {
     row("Continuar", 0, () => setScene("play"));
-    row("Reiniciar", 1, () => start());
+    row(g.boss ? "Repetir chefe" : "Reiniciar partida", 1, () =>
+      g.boss ? resumeRoute(chapter() * 2 + 1) : start(),
+    );
     row("Menu principal", 2, back);
     if (g.step)
       row("Pular tutorial", 3, () => {
@@ -1827,7 +1858,7 @@ function overlay() {
   }
   if (mode == "help") {
     [
-      "Coma para ganhar energia ou reduzir a suspeita!",
+      "4 fases por capítulo. Derrote os 3 chefes!",
       "A/D ou direcional para andar • Espaço / A para morder",
       "Segure Shift / B durante toda a inspeção.",
       "E / X para latir • Q / Y para disparar os Zoomies",
@@ -1876,7 +1907,9 @@ function overlay() {
     line(
       g.stage.name +
         "   ›   " +
-        stages[g.round % 4].name +
+        (g.round % 4
+          ? stages[g.round % 4].name
+          : "CHEFE • " + bosses[chapter()].name) +
         "    •    " +
         cash(g.score),
       0,
@@ -1886,6 +1919,7 @@ function overlay() {
       let y = 92 + j * 48;
       btn(perks[n][0], 85, y, 310, 26, () => {
         g.p[n]++;
+        if (g.round % 4 === 0) return enterBoss();
         g.round++;
         refill();
         setScene("play");
@@ -1915,7 +1949,25 @@ function overlay() {
       "Inocências perfeitas   " + g.perfect,
     ].forEach((v, i) => label(v, 296, 94 + i * 16, 14));
     label(cash(g.score), 296, 171, 25, gold);
-    btn("Outra vez", 75, 204, 110, 29, () => start());
+    label(
+      g.won
+        ? "3 chefes derrotados"
+        : g.boss
+          ? "Chefe • " + bosses[chapter()].name
+          : "Capítulo " + (chapter() + 1) + "  •  Fase " + g.round,
+      240,
+      191,
+      13,
+      cream,
+    );
+    btn(
+      g.boss && !g.won ? "Repetir chefe" : "Outra vez",
+      75,
+      204,
+      110,
+      29,
+      () => (g.boss && !g.won ? resumeRoute(chapter() * 2 + 1) : start()),
+    );
     btn("Compartilhar", 189, 204, 110, 29, share);
     btn("Menu", 303, 204, 100, 29, back);
   }
@@ -1994,6 +2046,7 @@ function press(a) {
       start();
     } else if (a == "bark" && !g.bark && !down("sit")) {
       sound("woof");
+      if (g.boss?.state === "pulse") g.boss.interrupted = true;
       g.bark = 0.55;
       g.cat = 1;
       if (g.phase == "away" && !g.step) g.next = Math.max(0.3, g.next - 2);
@@ -2020,7 +2073,8 @@ function press(a) {
   }
   if (a == "sit" || a == "pause") {
     if (mode == "pause") setScene("play");
-    else if (mode != "perks") setScene(mode == "menu" ? "title" : "menu");
+    else if (mode != "perks" && mode !== "chapterWin")
+      setScene(mode == "menu" ? "title" : "menu");
   }
 }
 const keys = {
@@ -2193,7 +2247,20 @@ function frame(now) {
       c.globalAlpha = Math.min(1, g.arrival * 3, (2.1 - g.arrival) * 6);
       rect(0, 0, 480, 270, "#1b102470");
       panel(79, 82, 322, 112, ink, 6);
-      label("FASE " + g.round, 240, 99, 14, gold);
+      label(
+        "CAP. " +
+          (chapter() + 1) +
+          "   •   FASE " +
+          g.round +
+          "   •   " +
+          (g.zone + 1) +
+          "/4   ›   " +
+          bosses[chapter()].name,
+        240,
+        99,
+        14,
+        gold,
+      );
       label(g.stage.name, 240, 124, 32, cream);
       label(g.stage.hint, 240, 151, 15, teal, "center", 0, 305);
       label(g.goal + " alvos e 3 inspeções sem flagra", 240, 169, 13, cream);
