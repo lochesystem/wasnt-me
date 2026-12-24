@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,height=device-height,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#201526" />
+    <title>Wasn't Me! • Twin Tails</title>
+    <style>
+      @font-face {
+        font-family: Pixel;
+        src: url(art/pixel.woff2);
+      }
+      * {
+        box-sizing: border-box;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      body {
+        margin: 0;
+        background: #201526;
+        color: #fff1cf;
+        display: grid;
+        place-content: center;
+        height: 100dvh;
+        overflow: hidden;
+        font: 24px Pixel;
+        padding: env(safe-area-inset-top) env(safe-area-inset-right)
+          env(safe-area-inset-bottom) env(safe-area-inset-left);
+      }
+      canvas {
+        width: min(100vw, 177.777dvh, 100%);
+        height: auto;
+        aspect-ratio: 16/9;
+        display: block;
+        cursor: pointer;
+        image-rendering: pixelated;
+      }
+      main {
+        width: min(100vw, 177.777dvh);
+        max-width: calc(
+          100vw - env(safe-area-inset-left) - env(safe-area-inset-right)
+        );
+      }
+      aside {
+        display: none;
+        text-align: center;
+        margin: 18px;
+      }
+      @media (orientation: portrait) {
+        aside {
+          display: block;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <canvas
+        width="1440"
+        height="810"
+        aria-label="Wasn't Me! Use as setas e Espaço para jogar"
+      ></canvas>
+      <aside>Gire o celular para jogar de lado</aside>
+    </main>
+    <script src="sprites.js"></script>
+    <script src="game.js"></script>
+  </body>
+</html>

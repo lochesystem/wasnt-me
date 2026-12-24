@@ -1,2 +1,32 @@
-# wasnt-me
-Wasn’t Me! • Um salsichinha, uma casa e nenhuma testemunha. Arcade em pixel art da Twin Tails.
+# Wasn't Me! • Twin Tails
+
+[**Jogar no navegador**](https://lochesystem.github.io/wasnt-me/)
+
+Faça o maior estrago possível em três minutos. Quando ouvir os passos, segure o botão de sentar até o humano ir embora. O prejuízo pode valer até 5× nos últimos instantes. A 100% de suspeita a partida acaba. A cada fase escolha uma nova vantagem. Desbloqueie Lucky, Ragnarok e coleiras com os biscoitos do relatório final.
+
+| Ação | Teclado | Gamepad padrão / GameSir | Tela |
+|---|---|---|---|
+| Mover | A/D ou setas | Analógico ou direcional | Setas |
+| Morder | Espaço | A | Morder |
+| Fingir inocência | Segure Shift | Segure B | Segure Sentar |
+| Latir | E | X | Au |
+| Zoomies | Q | Y | Raio |
+| Pausa | Esc | Start | II |
+| Navegar e confirmar | Setas, Enter | Direcional, A | Toque |
+
+Para usar um controle, conecte em um modo reconhecido pelo navegador como gamepad padrão e pressione um botão. Alguns navegadores exigem um toque ou tecla para permitir áudio. No celular, use em paisagem.
+
+## Desenvolvimento
+
+Versão 1.0.0. JavaScript, Canvas 2D, Gamepad API, Pointer Events, Web Share API e localStorage. Sem serviço externo, dependências em tempo de execução ou etapa de compilação. Execute `python3 -m http.server 8080` na raiz e abra http://localhost:8080. Para publicar, sirva o conteúdo da raiz por HTTPS. GitHub Pages usa a raiz da branch main.
+
+- index.html define a tela e as áreas seguras.
+- sprites.js desenha as folhas de animação em memória, com 8 quadros por ação e 11 ações.
+- game.js contém controles, estados, objetos, melhorias, desenho, som e persistência. Ajuste os objetos em things e os efeitos em bite, update e inspect.
+- art contém a sala e a fonte Jersey 10 com sua licença OFL. audio contém a trilha e os efeitos originais.
+- As estatísticas e compras ficam no navegador, na chave wasntMe.
+
+## Teste rápido
+
+Inicie o tutorial, destrua o chinelo, aguarde sentado até o humano sair e ative os Zoomies. Verifique a escolha de uma vantagem após três inspeções, a volta do menu de pausa, o encerramento por suspeita e por tempo, a exportação do cartão e a manutenção do recorde após recarregar.
+
