@@ -142,7 +142,7 @@ const things = [
   ["Almofada", 120, 5, 2, "#ffbf31"],
   ["Vaso", 250, 3, 6, "#57b7ff"],
   ["Controle", 180, 5, 2, "#606582"],
-  ["Papel", 65, 4, 1, "#fff9dc"],
+  ["Papel-toalha", 65, 4, 1, "#fff9dc"],
   ["Sofá", 2500, 23, 3, "#39b398"],
   ["Urso", 150, 6, 2, "#c57b44"],
   ["Frango", 65, 3, 1, "#fba141"],
@@ -158,6 +158,21 @@ const things = [
   ["Livro", 130, 6, 2, "#34a6a2"],
   ["Fone", 790, 9, 3, "#b487fd"],
   ["Regador", 280, 7, 5, "#32a696"],
+  ["Revista", 45, 3, 1, "#ef4042"],
+  ["Gamepad", 480, 8, 3, "#6473a7"],
+  ["Retrato", 190, 4, 3, "#cc732d"],
+  ["Caixa de som", 750, 9, 4, "#454564"],
+  ["Panela", 270, 7, 5, "#e64a30"],
+  ["Pratos", 350, 4, 6, "#71a6cf"],
+  ["Caneca", 95, 3, 4, "#ed6251"],
+  ["Despertador", 210, 5, 5, "#ef4432"],
+  ["Mochila", 320, 7, 2, "#446fc2"],
+  ["Pantufas", 85, 3, 1, "#ff82ad"],
+  ["Travesseiro", 135, 5, 1, "#ffd8f8"],
+  ["Galocha", 95, 4, 2, "#ffbd2e"],
+  ["Pá", 110, 5, 3, "#e84c25"],
+  ["Frisbee", 65, 3, 1, "#e64f31"],
+  ["Mangueira", 320, 8, 3, "#43b761"],
 ];
 function object(i, x, y, damage = 0, scale = 1) {
   let col = things[i][4];
@@ -349,30 +364,30 @@ const stages = [
     name: "Sala",
     pic: room,
     spot: [313, 160],
-    items: [3, 1, 4, 0, 6, 2, 13],
-    extras: [7, 18, 17, 15, 19],
-    hint: "Biscoitos recarregam os Zoomies",
+    items: [3, 22, 4, 0, 6, 2, 21],
+    extras: [23, 24],
+    hint: "Pare ou sente quando o robô passar",
   },
   {
     name: "Cozinha",
     spot: [353, 136],
-    items: [11, 9, 8, 14, 3, 10, 12],
-    extras: [13, 5],
-    hint: "Frango e queijo dão energia extra",
+    items: [25, 9, 8, 14, 26, 13, 11],
+    extras: [5, 27],
+    hint: "Evite morder na faixa de vapor",
   },
   {
     name: "Quarto",
     spot: [271, 141],
-    items: [15, 18, 19, 2, 7, 13, 5],
-    extras: [0, 4, 1],
-    hint: "Mordidas fazem metade do barulho",
+    items: [15, 18, 19, 31, 7, 28, 29],
+    extras: [30, 1],
+    hint: "Faça pausas antes de encher a barra de barulho",
   },
   {
     name: "Quintal",
     spot: [350, 170],
-    items: [20, 10, 16, 17, 12, 1, 11],
-    extras: [13, 0, 7],
-    hint: "Corra 20% mais rápido ao ar livre",
+    items: [20, 10, 16, 17, 35, 33, 12],
+    extras: [32, 34],
+    hint: "Saia da faixa antes que o irrigador ligue",
   },
 ];
 function asset(name) {
@@ -400,10 +415,229 @@ function eat(i) {
   g.susp = Math.max(0, g.susp - [0, 0, 8, 10, 15, 0, 0][n]);
   say(things[i][0] + "  •  " + snackEffects[n]);
 }
+// The environment only advances during free play. Human warnings take priority.
+function resetObstacle() {
+  g.hazard = {
+    t: 0,
+    wait: 2.6,
+    active: 0,
+    center: 0,
+    heat: 0,
+    lastBite: 0,
+    wet: 0,
+    robot: 453,
+    dir: -1,
+    blocked: false,
+    flash: 0,
+  };
+  g.goal = Math.min(6, 2 + g.zone + Math.floor((g.round - 1) / 4));
+}
+function cleared() {
+  return g.objects.filter((o) => o.dead).length;
+}
+function alertHazard(amount, message) {
+  const h = g.hazard;
+  g.susp = Math.min(100, g.susp + amount);
+  g.combo = g.chain = 0;
+  h.flash = 0.65;
+  float(message + " +" + amount + "%", clamp(g.x, 70, 410), 153, pink);
+  sound("oops", 0.5);
+  if (g.susp >= 100) finish();
+}
+function obstacleStep(dt, dir) {
+  let h = g.hazard;
+  h.flash = Math.max(0, h.flash - dt);
+  h.wet = Math.max(0, h.wet - dt);
+  h.lastBite += dt;
+  if (h.lastBite > 0.32) h.heat = Math.max(0, h.heat - 46 * dt);
+  if (g.step || g.phase !== "away") return;
+  h.t += dt;
+  const loop = Math.min(4, Math.floor((g.round - 1) / 4));
+  if (g.zone === 0) {
+    h.robot += dt * (49 + loop * 6) * h.dir;
+    if (h.robot < 20 || h.robot > 460) {
+      h.dir *= -1;
+      h.robot = clamp(h.robot, 20, 460);
+    }
+    let distance = Math.abs(h.robot - g.x);
+    if (distance > 43) h.blocked = false;
+    if (
+      distance < 23 &&
+      !h.blocked &&
+      !g.sitting &&
+      (dir || down("bite") || g.bark)
+    ) {
+      h.blocked = true;
+      alertHazard(8, "Robô!");
+    }
+  } else if (g.zone === 1 || g.zone === 3) {
+    const steam = g.zone === 1;
+    if (h.active > 0) {
+      h.active = Math.max(0, h.active - dt);
+      if (!steam && Math.abs(g.x - h.center) < 56 && !h.blocked) {
+        h.blocked = true;
+        h.wet = 2.5;
+        alertHazard(15, "Encharcado!");
+      }
+      if (!h.active) {
+        h.wait = (steam ? 3.6 : 3.3) - loop * 0.16;
+        h.center = 0;
+      }
+    } else {
+      h.wait -= dt;
+      if (!h.center && h.wait <= 1.6) {
+        h.blocked = false;
+        if (steam) {
+          let choices = g.objects.filter((o) => !o.dead);
+          let target = choices.sort(
+            (a, b) => Math.abs(a.x - g.x) - Math.abs(b.x - g.x),
+          )[0];
+          if (!target) return;
+          h.center = target.x;
+        } else h.center = g.x;
+      }
+      if (h.wait <= 0) {
+        h.active = steam ? 2.2 : 1.75;
+      }
+    }
+  }
+}
+function obstacleBite(o, noise) {
+  let h = g.hazard;
+  if (g.step || g.phase !== "away") return;
+  if (
+    g.zone === 1 &&
+    h.active > 0 &&
+    Math.abs(o.x - h.center) < 74 &&
+    !h.blocked
+  ) {
+    h.blocked = true;
+    alertHazard(12, "Vapor!");
+  }
+  if (g.zone === 2) {
+    h.heat = Math.min(100, h.heat + (16 + noise * 4) * 0.8 ** g.p[1]);
+    h.lastBite = 0;
+    if (h.heat >= 100) {
+      h.heat = 0;
+      alertHazard(14, "Barulho!");
+      g.next = 0;
+    }
+  }
+}
+function environmentArt() {
+  if (g.step || g.phase !== "away") return;
+  const h = g.hazard;
+  if (g.zone === 0) {
+    let x = Math.round(h.robot),
+      d = h.dir;
+    const active = Math.abs(x - g.x) < 60 && !g.sitting;
+    c.save();
+    c.translate(x, 183);
+    c.scale(d, 1);
+    for (let i = 0; i < 4; i++)
+      rect(
+        12 + 3 * i,
+        -6 - i,
+        3,
+        4 + 2 * i,
+        active ? "#ff656685" : "#ffe77275",
+      );
+    oval(0, 1, 16, 3, "#32142a77");
+    panel(-16, -10, 32, 12, ink);
+    panel(-15, -10, 30, 7, "#776278");
+    panel(-14, -12, 28, 7, "#efdebb");
+    panel(-7, -14, 13, 5, ink, 2);
+    rect(-5, -14, 9, 2, "#c9bec0");
+    rect(7, -5, 6, 2, active ? pink : teal);
+    for (let i = 0; i < 3; i++) rect(-11 + i * 3, -5, 1, 3, ink);
+    c.restore();
+    if (active) label("!", x, 161, 16, gold, "center", 1.5);
+  } else if (h.center) {
+    let steam = g.zone === 1,
+      r = steam ? 74 : 56,
+      left = Math.max(0, h.center - r),
+      right = Math.min(480, h.center + r);
+    let col = h.active ? (steam ? "#ff8a39" : "#54deff") : gold;
+    rect(left, 201, right - left, 15, col + "57");
+    rect(left, 215, right - left, 2, col);
+    for (let x = left; x < right - 5; x += 10) rect(x, 212, 5, 2, ink);
+    if (!h.active) {
+      let cx = clamp(h.center, 36, 444);
+      panel(cx - 31, 89, 62, 23, ink);
+      label(steam ? "VAPOR!" : "ÁGUA!", cx, 97, 12, gold);
+      bar(cx - 26, 103, 52, h.wait / 1.6, gold);
+      label("▼", h.center, 177 + Math.sin(T * 8) * 2, 13, gold, "center", 1);
+    } else {
+      for (let j = 0; j < 28; j++) {
+        let a = (h.t * 1.3 + j * 0.135) % 1;
+        let x = steam
+          ? left + ((j * 37) % (right - left)) + Math.sin(j + 6 * a) * 3
+          : h.center + (j % 2 ? 1 : -1) * a * (30 + (j % 27));
+        let y = steam ? 206 - a * 51 : 210 - 51 * Math.sin(a * Math.PI);
+        rect(
+          Math.round(x),
+          Math.round(y),
+          steam ? 4 : 2,
+          steam ? 5 : 3,
+          steam ? "#fff5d79c" : "#99eaff",
+        );
+      }
+      if (!steam) {
+        panel(h.center - 6, 205, 12, 9, ink, 2);
+        rect(h.center - 4, 205, 8, 3, teal);
+      }
+    }
+  }
+}
+function objectiveHUD() {
+  if (g.step) return;
+  const h = g.hazard,
+    n = cleared();
+  panel(9, 45, 104, 20, ink);
+  label(
+    "Alvos " + n + "/" + g.goal,
+    15,
+    55,
+    12,
+    n >= g.goal ? teal : cream,
+    "left",
+  );
+  for (let i = 0; i < 3; i++)
+    panel(73 + i * 11, 51, 8, 8, g.roomSeen > i ? teal : "#886674", 2);
+  if (g.phase !== "away") return;
+  if (g.zone === 2) {
+    panel(362, 45, 109, 22, ink);
+    label(
+      h.heat >= 70 ? "Pare de morder!" : "Barulho",
+      416,
+      52,
+      12,
+      h.heat >= 70 ? pink : cream,
+    );
+    bar(369, 57, 94, h.heat / 100, h.heat >= 70 ? pink : gold);
+  }
+  let tip = "";
+  if (g.zone === 0 && Math.abs(h.robot - g.x) < 84)
+    tip = g.sitting ? "Robô • Você está seguro" : "Robô • Pare ou sente";
+  if (g.zone === 1 && h.center) tip = "Não morda na faixa de vapor";
+  if (g.zone === 3 && h.center)
+    tip = h.wet ? "Molhado • Velocidade reduzida" : "Saia da faixa de água!";
+  if (g.roomSeen >= 3 && n < g.goal && !tip)
+    tip =
+      g.goal - n === 1
+        ? "Falta 1 alvo"
+        : "Ainda faltam " + (g.goal - n) + " alvos";
+  if (tip) {
+    panel(149, 69, 182, 18, ink);
+    label(tip, 240, 78, 12, gold);
+  }
+}
+
 function refill() {
   g.zone = (g.round - 1) % 4;
   g.stage = stages[g.zone];
   g.roomSeen = 0;
+  resetObstacle();
   g.floats = [];
   g.hit = g.chew = g.v = g.bark = g.cat = g.idle = 0;
   g.x = g.zone === 0 ? 170 : 192;
@@ -412,14 +646,17 @@ function refill() {
   g.sitting = false;
   let items = [...g.stage.items];
   if (g.round > 4) {
-    const choices = g.stage.extras.slice().sort(() => Math.random() - 0.5);
-    for (let index of g.zone === 0 ? [0, 1, 5] : [0, 5])
-      items[index] = choices.pop();
     let slots = items.map((_, i) => i).filter((i) => g.zone !== 0 || i !== 4);
     for (let n = slots.length - 1; n > 0; n--) {
       let i = slots[n],
         j = slots[Math.floor(Math.random() * (n + 1))];
       [items[i], items[j]] = [items[j], items[i]];
+    }
+    // Keep the sofa fixed and rotate the room-specific props.
+    const pool = [...slots];
+    for (let item of g.stage.extras) {
+      const [slot] = pool.splice(Math.floor(Math.random() * pool.length), 1);
+      items[slot] = item;
     }
   }
   g.objects = [30, 94, 152, 220, 294, 363, 434].map((x, j) => ({
@@ -427,7 +664,7 @@ function refill() {
     i: items[j],
     h: 0,
   }));
-  g.arrival = g.round === 1 ? 0 : 1.65;
+  g.arrival = g.step ? 0 : 2.1;
   g.next = Math.max(5, 10 - g.round);
   g.phase = "away";
   g.inspect = 0;
@@ -481,6 +718,8 @@ function burst(o, n) {
 function bite(o) {
   let p = g.p,
     [name, value, hp, noise] = things[o.i];
+  obstacleBite(o, noise);
+  if (mode !== "play") return;
   g.chew = 0.24 / (1 + 0.2 * p[3]);
   g.hit = 0.28;
   g.noisy = true;
@@ -518,9 +757,9 @@ function bite(o) {
     float("+" + cash(points), clamp(o.x, 50, 430), 157);
     burst(o, 18);
     sound(
-      [3, 16, 20].includes(o.i)
+      [3, 16, 20, 23, 25, 26, 27, 28, 33].includes(o.i)
         ? "crash"
-        : [2, 5, 6, 7].includes(o.i)
+        : [2, 5, 6, 7, 15, 18, 21, 29, 30, 31].includes(o.i)
           ? "rip"
           : "pop",
     );
@@ -528,10 +767,17 @@ function bite(o) {
       g.step = 3;
       g.next = 1;
     }
-    if (g.objects.every((v) => v.dead) && g.phase == "away") g.next = 0.3;
+    if (
+      g.phase === "away" &&
+      (cleared() === 7 || (g.roomSeen >= 3 && cleared() >= g.goal))
+    )
+      g.next = Math.min(g.next, 0.3);
   }
 }
 function warn() {
+  // An inspection interrupts the spray. Always telegraph a new one afterwards.
+  g.hazard.center = g.hazard.active = 0;
+  g.hazard.wait = 2.6;
   g.phase = "warn";
   g.next = g.step ? 4 : Math.max(1.65, 2.8 - g.seen * 0.055) + 0.5 * g.p[5];
   g.warning = g.next;
@@ -579,6 +825,8 @@ function leave() {
     g.susp = Math.max(0, g.susp - 4 - g.p[2] * 5 - (save.dog == 1 ? 5 : 0));
     say("Evidências insuficientes!");
   }
+  if (g.zone === 0 && Math.abs(g.hazard.robot - g.x) < 44)
+    g.hazard.blocked = true;
   g.phase = "away";
   g.next =
     Math.random() < 0.14 && g.seen > 2
@@ -597,7 +845,10 @@ function leave() {
     g.energy = 100;
     return;
   }
-  if (g.roomSeen >= 3 || g.objects.every((o) => o.dead)) {
+  if (
+    (g.roomSeen >= 3 && cleared() >= g.goal) ||
+    g.objects.every((o) => o.dead)
+  ) {
     g.options = Array.from({ length: perks.length }, (_, i) => i)
       .sort(() => Math.random() - 0.5)
       .slice(0, 3);
@@ -609,6 +860,7 @@ function doneTut() {
   persist();
   g.step = 0;
   g.next = 8;
+  g.arrival = 2.1;
   say("Agora é com você!");
 }
 function finish() {
@@ -663,6 +915,8 @@ function update(dt) {
   if (g.elapsed >= 180) return finish();
   let dir = +down("right") - down("left");
   g.sitting = down("sit");
+  obstacleStep(dt, dir);
+  if (mode !== "play") return;
   g.sat = g.sitting ? g.sat + dt : 0;
   if (g.sitting) {
     g.v = 0;
@@ -672,7 +926,10 @@ function update(dt) {
   } else {
     if (dir) g.dir = dir;
     let speed =
-      (g.zone === 3 ? 1.2 : 1) * (g.zoom ? 166 : 96) * (1 + 0.18 * g.p[6]);
+      (g.hazard.wet ? 0.55 : 1) *
+      (g.zone === 3 ? 1.2 : 1) *
+      (g.zoom ? 166 : 96) *
+      (1 + 0.18 * g.p[6]);
     g.v += (dir * speed - g.v) * Math.min(1, dt * 20);
     g.x = clamp(g.x + g.v * dt, 23, 456);
   }
@@ -691,6 +948,7 @@ function update(dt) {
       g.x = clamp(o.x - g.dir * 28, 22, 458);
     }
     bite(o);
+    if (mode !== "play") return;
   }
   if (dir && !g.sitting && sounds.paws.paused) sound("paws", 0.19);
   else if ((!dir || g.sitting) && !sounds.paws.paused) sounds.paws.pause();
@@ -864,7 +1122,7 @@ function home() {
     );
   }
   label("TWIN TAILS", 13, 257, 12, cream, "left", 1.5);
-  label("v1.1.0", 466, 257, 10, cream, "right", 1.5);
+  label("v1.2.0", 466, 257, 10, cream, "right", 1.5);
 }
 function bar(x, y, w, value, col) {
   panel(x, y, w, 7, "#130f21", 1);
@@ -931,6 +1189,7 @@ function world() {
       bar(24, 139, 45, g.next / g.warning, gold);
     }
   }
+  environmentArt();
   cat(...g.stage.spot, g.cat || warned || look);
   for (let b of g.bits) rect(b.x, b.y, b.w, 2, b.col);
   for (let v of g.objects) {
@@ -979,7 +1238,7 @@ function world() {
   panel(7, 7, 107, 32, ink);
   label("PREJUÍZO", 14, 16, 10, gold, "left");
   label(cash(g.score), 14, 29, 19, cream, "left", 0, 93);
-  panel(119, 7, 99, 32, ink);
+  panel(119, 7, 99, 32, g.hazard.flash > 0 ? "#872942" : ink);
   label("SUSPEITA", 125, 17, 11, cream, "left");
   label(Math.round(g.susp) + "%", 211, 17, 11, pink, "right");
   bar(125, 25, 86, g.susp / 100, pink);
@@ -1001,6 +1260,7 @@ function world() {
   panel(327, 7, 109, 32, ink);
   label(g.round + " " + g.stage.name, 333, 23, 13, cream, "left", 0, 51);
   label(clock(180 - g.elapsed), 428, 23, 17, gold, "right");
+  objectiveHUD();
   action("pause", 441, 7, 32, 32, "II");
   let text = look
     ? g.fail
@@ -1024,13 +1284,13 @@ function world() {
     ][g.step];
   if (g.step == 5) text = "Use " + key("zoom") + " para ativar os Zoomies!";
   if (text) {
-    let w = Math.min(g.step ? 290 : 350, text.length * 6.1 + 22);
+    let w = Math.min(g.step ? 290 : 236, text.length * 6.1 + 22);
     panel(240 - w / 2, 46, w, 20, ink);
     label(text, 240, 56, 14, warned ? gold : cream, "center", 0, w - 8);
   }
   if (g.step > 0 && g.step < 3)
     label("▼", 220, 180 + 3 * Math.sin(6 * T), 16, gold, "center", 1.5);
-  if (!look && risk() > 1) label("x" + risk(), 54, 53, 20, gold, "center", 2);
+  if (!look && risk() > 1) label("x" + risk(), 54, 79, 20, gold, "center", 2);
   if (device == "touch") {
     action("left", 6, 224, 45, 40, "◀");
     action("right", 55, 224, 45, 40, "▶");
@@ -1095,7 +1355,7 @@ function overlay() {
       "A/D ou direcional para andar • Espaço / A para morder",
       "Segure Shift / B durante toda a inspeção.",
       "E / X para latir • Q / Y para disparar os Zoomies",
-      "Após 3 inspeções ou ao limpar a área, avance!",
+      "Bata a meta e passe por 3 inspeções ou limpe tudo!",
       "Com 100% de suspeita, a brincadeira acaba.",
     ].forEach((s, i) => line(s, i));
     btn("Treinar", 94, 208, 142, 27, () => start(true));
@@ -1302,6 +1562,7 @@ function press(a) {
   }
   if (mode == "play") {
     if (a == "pause") screen("pause");
+    else if (g.arrival > 0) return;
     else if (a == "skip" && g.step) {
       save.tutorial = false;
       persist();
@@ -1474,12 +1735,13 @@ function frame(now) {
     world();
     if (g.arrival > 0) {
       c.save();
-      c.globalAlpha = Math.min(1, g.arrival * 3, (1.65 - g.arrival) * 6);
+      c.globalAlpha = Math.min(1, g.arrival * 3, (2.1 - g.arrival) * 6);
       rect(0, 0, 480, 270, "#1b102470");
-      panel(96, 82, 288, 89, ink, 6);
+      panel(79, 82, 322, 112, ink, 6);
       label("FASE " + g.round, 240, 99, 14, gold);
       label(g.stage.name, 240, 124, 32, cream);
-      label(g.stage.hint, 240, 153, 15, teal, "center", 0, 269);
+      label(g.stage.hint, 240, 151, 15, teal, "center", 0, 305);
+      label(g.goal + " alvos + 3 inspeções ou limpe tudo", 240, 176, 13, cream);
       c.restore();
     }
   } else overlay();

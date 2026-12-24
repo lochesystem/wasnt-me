@@ -414,5 +414,156 @@ function extraObject(i, col) {
       for (let j = 0; j < 9; j++) b(-9 - j, -7 - j, 2, 4);
       b(-18, -17, 5, 4, cream);
       break;
+    case 21: // magazine
+      panel(-11, -15, 22, 16, k, 1);
+      b(-10, -14, 20, 13, white);
+      b(-9, -13, 18, 3);
+      b(-8, -9, 8, 7, teal);
+      b(-6, -7, 4, 4, s);
+      for (let j = 0; j < 3; j++) b(2, -9 + 3 * j, 6, 1, k);
+      break;
+    case 22: // gamepad
+      for (let x of [-8, 8]) {
+        disk(x, -13, 12, 14, k);
+        disk(x, -12, 10, 11, col);
+      }
+      b(-9, -14, 18, 10, k);
+      b(-9, -13, 18, 8);
+      b(-10, -10, 6, 2, k);
+      b(-8, -12, 2, 6, k);
+      b(5, -10, 3, 3, pink);
+      b(9, -12, 3, 3, teal);
+      b(-2, -12, 4, 1, white);
+      break;
+    case 23: // photo
+      b(-10, -20, 20, 21, k);
+      b(-9, -19, 18, 19);
+      b(-7, -17, 14, 15, white);
+      b(-6, -16, 12, 13, "#7cd8e4");
+      disk(0, -13, 9, 9, s);
+      b(-5, -12, 2, 5, k);
+      b(3, -12, 2, 5, k);
+      b(-2, -9, 4, 2, white);
+      b(-1, -10, 2, 2, k);
+      break;
+    case 24: // speaker
+      panel(-8, -23, 16, 24, k, 2);
+      b(-7, -22, 14, 21);
+      for (let [y, w] of [
+        [-20, 6],
+        [-13, 11],
+      ]) {
+        disk(0, y, w, w, k);
+        disk(0, y + 2, w - 4, w - 4, "#9182ab");
+      }
+      b(4, -21, 2, 1, teal);
+      break;
+    case 25: // saucepan
+      panel(-11, -11, 19, 12, k);
+      b(-10, -10, 17, 8);
+      b(-9, -9, 3, 6, white);
+      b(7, -10, 9, 4, k);
+      b(-12, -13, 21, 3, k);
+      b(-11, -12, 19, 2, "#b6d1da");
+      b(-4, -16, 5, 3, k);
+      break;
+    case 26: // dinner plates
+      for (let y of [-5, -9, -13]) {
+        disk(0, y, 24, 6, k);
+        disk(0, y, 22, 5, col);
+        disk(0, y, 20, 3, white);
+        b(-7, y + 1, 14, 1, "#6a9dc8");
+      }
+      break;
+    case 27: // mug
+      disk(7, -15, 13, 13, k);
+      disk(7, -14, 11, 11, col);
+      disk(8, -12, 6, 7, k);
+      panel(-11, -17, 18, 18, k);
+      panel(-10, -16, 16, 16, col);
+      b(-9, -16, 14, 2, white);
+      b(-8, -13, 2, 8, white);
+      star(0, -8, 3, gold);
+      break;
+    case 28: // clock
+      for (let j of [-6, 6]) {
+        disk(j, -23, 10, 7, k);
+        disk(j, -22, 8, 5, col);
+        b(j - 1, -5, 3, 6, k);
+      }
+      disk(0, -20, 21, 21, k);
+      disk(0, -19, 19, 19, col);
+      disk(0, -17, 15, 15, white);
+      b(-1, -16, 2, 7, k);
+      b(0, -10, 5, 2, k);
+      break;
+    case 29: // backpack
+      panel(-5, -24, 10, 7, k);
+      b(-3, -22, 6, 4, white);
+      panel(-11, -20, 22, 21, k, 5);
+      panel(-10, -19, 20, 19, col, 5);
+      b(-8, -14, 16, 2, white);
+      b(5, -14, 2, 4, gold);
+      panel(-8, -9, 16, 8, k, 2);
+      b(-6, -8, 12, 5, "#e55d65");
+      b(-3, -7, 6, 2, white);
+      break;
+    case 30: // slippers
+      for (let j of [-6, 6]) {
+        disk(j, -19, 12, 20, k);
+        disk(j, -18, 10, 18, col);
+        disk(j, -17, 8, 9, white);
+        disk(j, -15, 6, 7, "#944363");
+        b(j - 4, -9, 9, 3, white);
+        b(j - 1, -6, 3, 3, gold);
+      }
+      break;
+    case 31: // cushion for sleeping
+      panel(-14, -14, 28, 15, k, 2);
+      panel(-13, -13, 26, 13, col, 2);
+      b(-11, -12, 22, 3, white);
+      b(-11, -4, 22, 3, "#b598d4");
+      b(7, -12, 2, 11, "#deaadb");
+      star(-3, -8, 3, white);
+      break;
+    case 32: // rubber boot
+      b(-8, -22, 13, 22, k);
+      b(-7, -21, 11, 20);
+      panel(-8, -10, 21, 11, k);
+      panel(-7, -9, 19, 8, col);
+      b(-9, -22, 15, 4, k);
+      b(-8, -21, 13, 2, white);
+      b(-6, -17, 2, 11, white);
+      b(-7, -3, 19, 2, s);
+      break;
+    case 33: // trowel
+      for (let j = 0; j < 18; j++) {
+        b(j - 9, -6 - j, 4, 5, k);
+        b(j - 8, -5 - j, 2, 3, j < 10 ? "#cac1cb" : col);
+      }
+      disk(-6, -12, 12, 13, k);
+      disk(-6, -11, 10, 11, "#a3b5c6");
+      b(-8, -9, 2, 7, white);
+      disk(10, -25, 9, 8, k);
+      disk(10, -24, 7, 6, col);
+      b(8, -23, 4, 3, k);
+      break;
+    case 34: // frisbee
+      disk(0, -9, 29, 10, k);
+      disk(0, -8, 27, 8, col);
+      disk(0, -8, 21, 5, white);
+      disk(0, -7, 16, 3, col);
+      b(-10, -3, 10, 1, gold);
+      break;
+    case 35: // hose
+      for (let j = 0; j < 3; j++) {
+        disk(-2, -20 + 3 * j, 20 - 6 * j, 21 - 6 * j, k);
+        disk(-2, -19 + 3 * j, 18 - 6 * j, 19 - 6 * j, col);
+      }
+      b(3, -4, 11, 5, k);
+      b(4, -3, 10, 3);
+      b(11, -5, 4, 6, gold);
+      b(-9, -15, 2, 5, white);
+      break;
   }
 }
