@@ -43,6 +43,7 @@ function persist() {
 }
 const sounds = {};
 for (let n of [
+  "meow",
   "paws",
   "rip",
   "zoom",
@@ -65,6 +66,7 @@ function sound(n, vol = 0.6) {
   a.play().catch(() => {});
 }
 function unlock() {
+  if (mode === "intro") return;
   if (save.music && music.paused) {
     music.volume = 0.29;
     music.play().catch(() => {});
@@ -143,6 +145,19 @@ const things = [
   ["Papel", 65, 4, 1, "#fff9dc"],
   ["Sofá", 2500, 23, 3, "#39b398"],
   ["Urso", 150, 6, 2, "#c57b44"],
+  ["Frango", 65, 3, 1, "#fba141"],
+  ["Queijo", 48, 2, 1, "#ffd950"],
+  ["Cenoura", 15, 2, 1, "#ff821d"],
+  ["Maçã", 18, 2, 1, "#ef3939"],
+  ["Melancia", 32, 3, 1, "#fa5452"],
+  ["Biscoito", 25, 2, 1, "#d58a45"],
+  ["Hambúrguer", 79, 4, 2, "#ffab46"],
+  ["Meia", 40, 3, 1, "#ed6093"],
+  ["Samambaia", 210, 6, 4, "#df7145"],
+  ["Bola", 95, 4, 2, "#f4494e"],
+  ["Livro", 130, 6, 2, "#34a6a2"],
+  ["Fone", 790, 9, 3, "#b487fd"],
+  ["Regador", 280, 7, 5, "#32a696"],
 ];
 function object(i, x, y, damage = 0, scale = 1) {
   let col = things[i][4];
@@ -151,6 +166,7 @@ function object(i, x, y, damage = 0, scale = 1) {
   c.scale(scale, scale);
   oval(0, 0, 12, 2, "#39162e66");
   let r = (x, y, w, h, k = col) => rect(x, y, w, h, k);
+  if (i >= 8) extraObject(i, col);
   if (i == 0) {
     panel(-13, -5, 26, 6, ink, 2);
     r(-11, -4, 22, 3);
@@ -250,25 +266,6 @@ function human(y) {
   rect(-1, -90, 9, 2, ink);
   c.restore();
 }
-function cat(x, y, angry) {
-  c.save();
-  c.translate(x, y);
-  panel(-16, -11, 30, 12, ink);
-  panel(-15, -10, 28, 10, "#9d92ab");
-  panel(-14, -18, 16, 15, ink);
-  panel(-13, -17, 14, 13, "#b7adc2");
-  for (let j of [-14, -3]) {
-    rect(j, -21, 5, 6, ink);
-    rect(j + 1, -19, 3, 5, "#b7adc2");
-    rect(j + 1, -12, 4, angry ? 4 : 1, ink);
-  }
-  rect(-8, -10, 3, 2, pink);
-  rect(11, -6, 8, 4, ink);
-  rect(17, -9 + Math.round(Math.sin(T * 4) * 2), 3, 6, ink);
-  if (angry) label("?!", -7, -29, 16, gold, "center", 2);
-  c.restore();
-}
-
 const perks = [
   ["Mandíbula de aço", "+30% de dano"],
   ["Patinhas de algodão", "Menos 30% de barulho"],
@@ -283,7 +280,7 @@ const perks = [
   ["Barriguinha pra cima", "Reduz a próxima bronca"],
 ];
 let T = 0,
-  mode = "title",
+  mode = "intro",
   focus = 0,
   buttons = [],
   controls = {},
@@ -339,23 +336,98 @@ function start(tut = false) {
     slow: 0,
     freeze: 0,
     marks: [],
-    counts: Array(8).fill(0),
+    eaten: 0,
+    counts: Array(things.length).fill(0),
     idle: 0,
   };
   refill();
   screen("play");
 }
+
+const stages = [
+  {
+    name: "Sala",
+    pic: room,
+    spot: [313, 160],
+    items: [3, 1, 4, 0, 6, 2, 13],
+    extras: [7, 18, 17, 15, 19],
+    hint: "Biscoitos recarregam os Zoomies",
+  },
+  {
+    name: "Cozinha",
+    spot: [353, 136],
+    items: [11, 9, 8, 14, 3, 10, 12],
+    extras: [13, 5],
+    hint: "Frango e queijo dão energia extra",
+  },
+  {
+    name: "Quarto",
+    spot: [271, 141],
+    items: [15, 18, 19, 2, 7, 13, 5],
+    extras: [0, 4, 1],
+    hint: "Mordidas fazem metade do barulho",
+  },
+  {
+    name: "Quintal",
+    spot: [350, 170],
+    items: [20, 10, 16, 17, 12, 1, 11],
+    extras: [13, 0, 7],
+    hint: "Corra 20% mais rápido ao ar livre",
+  },
+];
+function asset(name) {
+  let img = new Image();
+  img.src = "art/" + name + ".webp";
+  return img;
+}
+const cover = asset("capa");
+["cozinha", "quarto", "quintal"].forEach(
+  (n, i) => (stages[i + 1].pic = asset(n)),
+);
+const snackEffects = [
+  "+45% de energia",
+  "+35% de energia",
+  "−8% de suspeita",
+  "−10% de suspeita",
+  "−15% de suspeita",
+  "+25% de energia",
+  "+60% de energia",
+];
+function eat(i) {
+  const n = i - 8;
+  g.eaten++;
+  g.energy = Math.min(100, g.energy + [45, 35, 0, 0, 0, 25, 60][n]);
+  g.susp = Math.max(0, g.susp - [0, 0, 8, 10, 15, 0, 0][n]);
+  say(things[i][0] + "  •  " + snackEffects[n]);
+}
 function refill() {
+  g.zone = (g.round - 1) % 4;
+  g.stage = stages[g.zone];
+  g.roomSeen = 0;
+  g.floats = [];
+  g.hit = g.chew = g.v = g.bark = g.cat = g.idle = 0;
+  g.x = g.zone === 0 ? 170 : 192;
+  g.dir = 1;
+  g.pose = "idle";
+  g.sitting = false;
+  let items = [...g.stage.items];
+  if (g.round > 4) {
+    const choices = g.stage.extras.slice().sort(() => Math.random() - 0.5);
+    for (let index of g.zone === 0 ? [0, 1, 5] : [0, 5])
+      items[index] = choices.pop();
+    let slots = items.map((_, i) => i).filter((i) => g.zone !== 0 || i !== 4);
+    for (let n = slots.length - 1; n > 0; n--) {
+      let i = slots[n],
+        j = slots[Math.floor(Math.random() * (n + 1))];
+      [items[i], items[j]] = [items[j], items[i]];
+    }
+  }
   g.objects = [30, 94, 152, 220, 294, 363, 434].map((x, j) => ({
     x,
-    i:
-      g.round == 1
-        ? [3, 1, 4, 0, 6, 2, 7][j]
-        : j === 4
-          ? 6
-          : [0, 1, 2, 3, 4, 5, 7][(j + g.round) % 7],
+    i: items[j],
     h: 0,
   }));
+  g.arrival = g.round === 1 ? 0 : 1.65;
   g.next = Math.max(5, 10 - g.round);
   g.phase = "away";
   g.inspect = 0;
@@ -418,12 +490,16 @@ function bite(o) {
     (g.zoom > 0 ? 1.7 : 1);
   o.h += power;
   if (g.phase == "away" && !g.step)
-    g.next = Math.max(0, g.next - 0.21 * noise * 0.7 ** p[1]);
+    g.next = Math.max(
+      0,
+      g.next - (g.zone == 2 ? 0.105 : 0.21) * noise * 0.7 ** p[1],
+    );
   if (sounds.bite.paused || sounds.bite.currentTime > 0.95) sound("bite", 0.4);
   burst(o, 3);
   if (o.h >= hp) {
     o.dead = true;
-    g.broken++;
+    if (o.i >= 8 && o.i <= 14) eat(o.i);
+    else g.broken++;
     g.counts[o.i]++;
     g.combo++;
     g.chain = 4;
@@ -441,7 +517,13 @@ function bite(o) {
     g.freeze = 0.045;
     float("+" + cash(points), clamp(o.x, 50, 430), 157);
     burst(o, 18);
-    sound(o.i == 3 ? "crash" : [2, 5, 6, 7].includes(o.i) ? "rip" : "pop");
+    sound(
+      [3, 16, 20].includes(o.i)
+        ? "crash"
+        : [2, 5, 6, 7].includes(o.i)
+          ? "rip"
+          : "pop",
+    );
     if (g.step === 2) {
       g.step = 3;
       g.next = 1;
@@ -462,6 +544,7 @@ function caught() {
   if (g.p[4]) {
     g.p[4]--;
     g.blame++;
+    sound("meow", 0.82);
     g.cat = 3;
     say("Foi o gato!", 2);
     return;
@@ -479,6 +562,7 @@ function inspect() {
   g.phase = "look";
   g.inspect = g.duration = rnd(1.45, 2.75);
   g.seen++;
+  if (!g.step) g.roomSeen++;
   g.fail = !g.sitting;
   if (g.fail) caught();
   else if (g.sat <= 0.42 + 0.12 * g.p[7] && g.noisy) {
@@ -513,7 +597,7 @@ function leave() {
     g.energy = 100;
     return;
   }
-  if (g.seen % 3 == 0 || g.objects.every((o) => o.dead)) {
+  if (g.roomSeen >= 3 || g.objects.every((o) => o.dead)) {
     g.options = Array.from({ length: perks.length }, (_, i) => i)
       .sort(() => Math.random() - 0.5)
       .slice(0, 3);
@@ -550,6 +634,10 @@ function finish() {
   screen("result");
 }
 function update(dt) {
+  if (g.arrival > 0) {
+    g.arrival = Math.max(0, g.arrival - dt);
+    return;
+  }
   if (g.freeze > 0) {
     g.freeze -= dt;
     return;
@@ -583,7 +671,8 @@ function update(dt) {
     if (!sounds.bite.paused) sounds.bite.pause();
   } else {
     if (dir) g.dir = dir;
-    let speed = (g.zoom ? 166 : 96) * (1 + 0.18 * g.p[6]);
+    let speed =
+      (g.zone === 3 ? 1.2 : 1) * (g.zoom ? 166 : 96) * (1 + 0.18 * g.p[6]);
     g.v += (dir * speed - g.v) * Math.min(1, dt * 20);
     g.x = clamp(g.x + g.v * dt, 23, 456);
   }
@@ -597,7 +686,10 @@ function update(dt) {
     (down("bite") || (g.zoom && dir && things[o.i][2] < 5));
   if (biting && g.phase != "look" && !g.chew) {
     g.dir = o.x < 45 ? -1 : o.x > 423 ? 1 : Math.sign(o.x - g.x) || g.dir;
-    if (!dir) g.x = clamp(o.x - g.dir * 34, 22, 458);
+    if (!dir) {
+      g.v = 0;
+      g.x = clamp(o.x - g.dir * 28, 22, 458);
+    }
     bite(o);
   }
   if (dir && !g.sitting && sounds.paws.paused) sound("paws", 0.19);
@@ -675,19 +767,21 @@ function btn(title, x, y, w, h, fn, primary = false) {
   );
 }
 function base() {
-  c.drawImage(room, 0, 0, 480, 270);
+  let bg = mode == "play" ? g.stage.pic : room;
+  c.drawImage(bg.naturalWidth ? bg : room, 0, 0, 480, 270);
   for (let i = 0; i < 32; i++) {
     let x = (i * 39 + T * 3) % 480,
       y = 32 + ((i * 67 + T * 4) % 164);
     rect(x, y, 1, 1, "#fffcd28c");
   }
-  rect(
-    127,
-    121,
-    23,
-    20,
-    "rgba(255,250,210," + (0.06 + 0.045 * Math.sin(T * 8)) + ")",
-  );
+  if (bg === room)
+    rect(
+      127,
+      121,
+      23,
+      20,
+      "rgba(255,250,210," + (0.06 + 0.045 * Math.sin(T * 8)) + ")",
+    );
 }
 function logo(x, y, scale) {
   c.save();
@@ -716,18 +810,33 @@ function logo(x, y, scale) {
   c.restore();
 }
 function home() {
-  rect(0, 0, 480, 270, "#43182c30");
-  object(1, 282, 208, 0, 1.7);
-  object(0, 439, 204, 0.36, 1.6);
-  dog(360, 207, T % 9 > 7 ? "sniff" : T % 9 > 4 ? "idle" : "sit", 3.45, -1);
-  star(413, 106, 5, gold);
-  star(424, 99, 3);
+  if (cover.naturalWidth) c.drawImage(cover, 0, 0, 480, 270);
+  let shade = c.createLinearGradient(0, 0, 274, 0);
+  shade.addColorStop(0, "#160f23a8");
+  shade.addColorStop(1, "#25102900");
+  rect(0, 0, 278, 270, shade);
+  for (let j = 0; j < 28; j++) {
+    let x = (37 * j + T * 5) % 480,
+      y = (71 * j + T * 9) % 270;
+    rect(x, y, 1, 1, "#fff1b68c");
+  }
+  for (let [x, y] of [
+    [262, 81],
+    [395, 195],
+    [286, 226],
+    [374, 56],
+  ]) {
+    c.save();
+    c.globalAlpha = 0.55 + 0.45 * Math.sin(T * 3 + x);
+    star(x, y, 3, cream);
+    c.restore();
+  }
   if (mode == "title") {
-    logo(139, 72, 1.12);
-    label("Eu já encontrei assim.", 146, 170, 18, cream, "center", 2);
+    logo(124, 72 + 1.6 * Math.sin(T * 2), 1.08);
+    label("Eu já encontrei assim.", 126, 167, 18, cream, "center", 2);
     btn(
       device == "touch" ? "Toque para começar" : "Aperte para começar",
-      56,
+      37,
       192,
       178,
       30,
@@ -735,12 +844,12 @@ function home() {
       true,
     );
   } else {
-    logo(129, 38, 0.64);
+    logo(119, 38, 0.64);
     ["Jogar", "Cachorros", "Recordes", "Como jogar", "Configurações"].forEach(
       (s, i) =>
         btn(
           s,
-          51,
+          41,
           100 + i * 28,
           156,
           24,
@@ -755,7 +864,7 @@ function home() {
     );
   }
   label("TWIN TAILS", 13, 257, 12, cream, "left", 1.5);
-  label("v1.0.0", 466, 257, 10, cream, "right", 1.5);
+  label("v1.1.0", 466, 257, 10, cream, "right", 1.5);
 }
 function bar(x, y, w, value, col) {
   panel(x, y, w, 7, "#130f21", 1);
@@ -788,17 +897,6 @@ function key(k) {
   }[k][device == "keys" ? 0 : device == "pad" ? 1 : 2];
 }
 function world() {
-  let light = ["#ffffff00", "#ff79231c", "#6f305535", "#13296866"][
-    (g.round - 1) % 4
-  ];
-  rect(0, 0, 480, 270, light);
-  if ((g.round - 1) % 4 >= 2) {
-    let glow = c.createRadialGradient(145, 134, 5, 145, 134, 89);
-    glow.addColorStop(0, "#84def859");
-    glow.addColorStop(1, "#dadcff00");
-    rect(45, 36, 200, 200, glow);
-  }
-
   let look = g.phase == "look",
     warned = g.phase == "warn",
     o = near();
@@ -833,7 +931,7 @@ function world() {
       bar(24, 139, 45, g.next / g.warning, gold);
     }
   }
-  cat(315 + Math.round(Math.sin(T) * 2), 160, g.cat || warned || look);
+  cat(...g.stage.spot, g.cat || warned || look);
   for (let b of g.bits) rect(b.x, b.y, b.w, 2, b.col);
   for (let v of g.objects) {
     let hp = things[v.i][2],
@@ -869,8 +967,12 @@ function world() {
   if (o && !look && !g.sitting && !g.step) {
     let [s, v, h] = things[o.i],
       x = clamp(o.x, 51, 429);
+    const catX = g.stage.spot[0];
+    if (Math.abs(x - catX) < 75) x = catX + (x < catX || catX > 354 ? -75 : 75);
     panel(x - 47, 125, 94, 25, ink);
-    label(s + "  " + cash(v), x, 133, 12, cream);
+    label(s + "  " + cash(v), x, 133, 12, cream, "center", 0, 87);
+    if (o.i >= 8 && o.i <= 14)
+      label(snackEffects[o.i - 8], x, 118, 11, teal, "center", 1.5);
     bar(x - 38, 140, 76, 1 - o.h / h, teal);
   }
   for (let f of g.floats) label(f.s, f.x, f.y, 17, f.col, "center", 2);
@@ -897,7 +999,7 @@ function world() {
   );
   bar(230, 25, 85, g.zoom ? g.zoom / (6 + 2 * g.p[9]) : g.energy / 100, teal);
   panel(327, 7, 109, 32, ink);
-  label("FASE " + g.round, 334, 23, 13, cream, "left");
+  label(g.round + " " + g.stage.name, 333, 23, 13, cream, "left", 0, 51);
   label(clock(180 - g.elapsed), 428, 23, 17, gold, "right");
   action("pause", 441, 7, 32, 32, "II");
   let text = look
@@ -989,11 +1091,11 @@ function overlay() {
   }
   if (mode == "help") {
     [
-      "Destrua a sala antes que o tempo acabe!",
+      "Coma para ganhar energia ou reduzir a suspeita!",
       "A/D ou direcional para andar • Espaço / A para morder",
       "Segure Shift / B durante toda a inspeção.",
       "E / X para latir • Q / Y para disparar os Zoomies",
-      "Morda perto do flagrante para ganhar até 5x!",
+      "Após 3 inspeções ou ao limpar a área, avance!",
       "Com 100% de suspeita, a brincadeira acaba.",
     ].forEach((s, i) => line(s, i));
     btn("Treinar", 94, 208, 142, 27, () => start(true));
@@ -1092,7 +1194,15 @@ function overlay() {
     btn("Voltar", 288, 202, 110, 26, back);
   }
   if (mode == "perks") {
-    line("Fase " + g.round + " concluída   •   " + cash(g.score), 0, teal);
+    line(
+      g.stage.name +
+        "   ›   " +
+        stages[g.round % 4].name +
+        "    •    " +
+        cash(g.score),
+      0,
+      teal,
+    );
     g.options.forEach((n, j) => {
       let y = 92 + j * 48;
       btn(perks[n][0], 85, y, 310, 26, () => {
@@ -1111,7 +1221,7 @@ function overlay() {
     label("+" + g.reward + " biscoitos", 128, 174, 14, teal);
     label(g.rank, 296, 71, 19, teal, "center", 0, 213);
     [
-      "Objetos destruídos   " + g.broken,
+      "Destruídos  " + g.broken + "    •    Lanches  " + g.eaten,
       "Flagrantes evitados   " + g.safe,
       "Culpa do gato   " + g.blame,
       "Inocências perfeitas   " + g.perfect,
@@ -1153,7 +1263,7 @@ async function share() {
   print(dogs[save.dog] + " • " + g.rank, 178, 24, teal);
   print("Tempo sozinho em casa   " + clock(g.elapsed), 206, 17);
   print(
-    g.broken + " objetos destruídos  •  " + g.safe + " flagrantes evitados",
+    g.broken + " estragos • " + g.eaten + " lanches • " + g.safe + " fugas",
     225,
     17,
   );
@@ -1180,6 +1290,10 @@ async function share() {
   setTimeout(() => URL.revokeObjectURL(link.href), 3000);
 }
 function press(a) {
+  if (mode === "intro") {
+    endIntro();
+    return;
+  }
   unlock();
   if (mode == "title") {
     screen("menu");
@@ -1240,7 +1354,7 @@ const keys = {
 };
 window.onkeydown = (e) => {
   let a = keys[e.code];
-  if (!a && mode != "title") return;
+  if (!a && mode != "title" && mode != "intro") return;
   e.preventDefault();
   if (e.repeat) return;
   device = "keys";
@@ -1260,7 +1374,7 @@ canvas.onpointerdown = (e) => {
   if (e.pointerType != "mouse") device = "touch";
   unlock();
   let inside = locate(e);
-  if (mode == "title") return press("ok");
+  if (mode == "title" || mode == "intro") return press("ok");
   if (mode != "play") {
     let n = buttons.findIndex(inside);
     if (n >= 0) {
@@ -1338,6 +1452,10 @@ function frame(now) {
   last = now;
   T += dt;
   poll();
+  if (mode === "intro") {
+    requestAnimationFrame(frame);
+    return;
+  }
   if (mode == "play")
     while (dt > 0 && mode == "play") {
       let step = Math.min(dt, 1 / 90);
@@ -1352,10 +1470,40 @@ function frame(now) {
     c.translate(Math.round(rnd(-2, 2)), Math.round(rnd(-1, 1)));
   base();
   if (mode == "title" || mode == "menu") home();
-  else if (mode == "play") world();
-  else overlay();
+  else if (mode == "play") {
+    world();
+    if (g.arrival > 0) {
+      c.save();
+      c.globalAlpha = Math.min(1, g.arrival * 3, (1.65 - g.arrival) * 6);
+      rect(0, 0, 480, 270, "#1b102470");
+      panel(96, 82, 288, 89, ink, 6);
+      label("FASE " + g.round, 240, 99, 14, gold);
+      label(g.stage.name, 240, 124, 32, cream);
+      label(g.stage.hint, 240, 153, 15, teal, "center", 0, 269);
+      c.restore();
+    }
+  } else overlay();
   requestAnimationFrame(frame);
 }
+const intro = document.querySelector("#intro");
+function endIntro() {
+  if (mode !== "intro") return;
+  intro.pause();
+  intro.hidden = true;
+  document.querySelector("#skip").hidden = true;
+  screen("title");
+}
+intro.onended = intro.onerror = endIntro;
+intro.muted = !save.fx;
+intro.play().catch(() => {
+  if (mode === "intro") {
+    intro.muted = true;
+    intro.play().catch(endIntro);
+  }
+});
+setTimeout(() => {
+  if (mode === "intro" && intro.currentTime === 0) endIntro();
+}, 7000);
 Promise.all([document.fonts.load("20px Pixel"), room.decode()]).then(() =>
   requestAnimationFrame(frame),
 );

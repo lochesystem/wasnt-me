@@ -178,3 +178,241 @@ function spriteSheet(id, band) {
     }
   return sheet;
 }
+
+// Tabby cat. Tail, eyelids, ears and chest have independent cycles.
+function cat(x, y, angry) {
+  c.save();
+  c.translate(Math.round(x), Math.round(y));
+  let dark = "#261d30",
+    shadow = "#51435b",
+    fur = "#847488",
+    sun = "#b9a2a0",
+    milk = "#ffdfaf",
+    nose = "#fa8285";
+  let f = Math.floor(T * 9) % 8,
+    breath = Math.round(Math.cos(T * 3) * 0.65),
+    blink = T % 3.8 > 3.58;
+  let r = (a, b, w, h, k) => rect(a, b, w, h, k);
+  function mass(a, b, w, h, k) {
+    for (let i = 0; i < h; i++) {
+      let width = Math.round(w * Math.sqrt(1 - ((2 * i + 1) / h - 1) ** 2));
+      r(a - Math.floor(width / 2), b + i, width, 1, k);
+    }
+  }
+  oval(0, 0, 22, 2, "#29132560");
+  for (let i = 0; i < 15; i++) {
+    let dy = Math.round(
+      -4 - i * 0.15 + Math.sin(T * (angry ? 10 : 3) + i * 0.27) * i * 0.29,
+    );
+    r(8 + i, dy - 2, 4, 5, dark);
+    r(8 + i, dy - 1, 3, 3, i > 11 ? milk : i % 6 < 3 ? shadow : fur);
+  }
+  mass(3, -17 + breath, 31, 18 - breath, dark);
+  mass(3, -16 + breath, 29, 15 - breath, shadow);
+  mass(4, -16 + breath, 25, 11, fur);
+  mass(4, -16 + breath, 18, 4, sun);
+  for (let i = 0; i < 3; i++) {
+    r(2 + i * 4, -15 + breath, 2, 5, shadow);
+    r(3 + i * 4, -11 + breath, 1, 3, shadow);
+  }
+  mass(11, -10, 11, 8, fur);
+  mass(-8, -11, 15, 10, milk);
+  for (let i of [-15, -6, 6]) {
+    mass(i, -5, 8, 6, dark);
+    mass(i, -4, 6, 4, milk);
+    r(i + 1, -2, 1, 2, "#cc8a69");
+  }
+  c.translate(-9, angry ? -2 : breath);
+  for (let s of [-1, 1]) {
+    for (let i = 0; i < 10; i++) {
+      let dx = 10 - Math.floor(i / 2),
+        dy = -29 + i + (s == 1 && T % 4 < 0.2 ? 2 : 0);
+      r(s == 1 ? dx * 2 - 11 : -11, dy, 23 - dx * 2, 1, dark);
+    }
+  }
+  mass(0, -23, 25, 18, dark);
+  mass(0, -22, 23, 16, fur);
+  mass(0, -22, 17, 5, sun);
+  for (let s of [-1, 1]) {
+    c.save();
+    c.scale(s, 1);
+    for (let i = 0; i < 6; i++) r(9 - i, -26 + i, i + 1, 1, nose);
+    r(8, -15, 4, 2, shadow);
+    r(9, -12, 2, 1, shadow);
+    r(3, -22, 2, 4, shadow);
+    if (angry || (!blink && T % 7 < 4)) {
+      mass(5, -16, 6, angry ? 4 : 6, dark);
+      r(3, -15, 4, angry ? 2 : 4, "#ffb637");
+      r(4, -16, 2, angry ? 3 : 5, dark);
+      r(5, -15, 1, 1, "#fffbe1");
+      if (angry) {
+        r(2, -16, 3, 2, dark);
+        r(5, -17, 3, 2, dark);
+      }
+    } else {
+      r(3, -13, 5, 1, dark);
+      r(7, -14, 2, 1, dark);
+    }
+    mass(2, -11, 6, 5, milk);
+    r(6, -10, 8, 1, milk);
+    r(7, -8, 6, 1, milk);
+    c.restore();
+  }
+  r(-1, -22, 2, 6, shadow);
+  r(-2, -11, 4, 2, dark);
+  r(-1, -11, 2, 1, nose);
+  r(0, -9, 1, 2, shadow);
+  if (angry)
+    label("?!", 0, -37 + Math.round(Math.sin(T * 8)), 14, gold, "center", 1.6);
+  c.restore();
+}
+
+function extraObject(i, col) {
+  const k = "#341d31",
+    white = "#fff1c0",
+    s = "#a74f32",
+    leaf = "#44984b";
+  const b = (x, y, w, h, color = col) => rect(x, y, w, h, color);
+  function disk(x, y, w, h, color) {
+    for (let j = 0; j < h; j++) {
+      let a = Math.round(w * Math.sqrt(1 - (((j + 0.5) * 2) / h - 1) ** 2));
+      b(x - Math.floor(a / 2), y + j, a, 1, color);
+    }
+  }
+  switch (i) {
+    case 8: // drumstick
+      b(3, -8, 9, 5, k);
+      b(4, -7, 7, 3, white);
+      disk(11, -11, 5, 11, k);
+      disk(11, -10, 4, 5, white);
+      disk(11, -6, 4, 5, white);
+      disk(-4, -15, 20, 16, k);
+      disk(-4, -14, 18, 14, s);
+      disk(-4, -14, 16, 10, col);
+      b(-9, -11, 5, 2, white);
+      b(-4, -12, 2, 1, white);
+      break;
+    case 9: // cheese wedge
+      panel(-11, -10, 23, 11, k, 2);
+      b(-10, -9, 21, 8, "#e98526");
+      for (let j = 0; j < 9; j++) b(-10 + j, -9 - j, 21 - j, 1);
+      b(-10, -9, 21, 1, white);
+      b(9, -16, 2, 7, white);
+      for (let [x, y] of [
+        [-8, -6],
+        [1, -12],
+        [6, -5],
+      ])
+        disk(x, y, 4, 3, "#bd5625");
+      break;
+    case 10: // carrot
+      for (let j = 0; j < 19; j++) {
+        let a = Math.floor(j / 3);
+        b(j - 13, -4 - 2 * a, 1, 4 + a, k);
+        b(j - 13, -3 - 2 * a, 1, 2 + a, j % 5 === 1 ? s : col);
+      }
+      for (let j = 0; j < 6; j++) {
+        b(4 + j, -14 - j, 3, 4, leaf);
+        b(6 + j, -13, 3, 3, "#9bc94f");
+      }
+      break;
+    case 11: // apple
+      b(0, -20, 2, 7, k);
+      disk(4, -21, 7, 4, leaf);
+      for (let j of [-4, 4]) {
+        disk(j, -16, 13, 17, k);
+        disk(j, -15, 11, 15, col);
+      }
+      b(-5, -13, 11, 11);
+      b(-7, -12, 3, 5, white);
+      break;
+    case 12: // watermelon
+      for (let j = 0; j < 14; j++) {
+        let a = Math.floor(j * 0.8);
+        b(-a, j - 17, a * 2 + 1, 1);
+      }
+      for (let j of [-5, 1, 6]) b(j, -9 + Math.abs(j) / 2, 1, 2, k);
+      b(-11, -4, 23, 2, white);
+      b(-11, -2, 23, 3, leaf);
+      b(-10, -1, 20, 1, "#8fce54");
+      break;
+    case 13: // biscuit
+      for (let j of [-8, 8])
+        for (let y of [-14, -8]) {
+          disk(j, y, 9, 9, k);
+          disk(j, y + 1, 7, 7, col);
+        }
+      b(-9, -10, 18, 7, k);
+      b(-9, -9, 18, 5);
+      b(-9, -9, 18, 1, white);
+      for (let j of [-5, 0, 5]) b(j, -7, 1, 2, s);
+      break;
+    case 14: // burger
+      disk(0, -20, 24, 14, k);
+      disk(0, -19, 22, 13, col);
+      for (let j of [-6, -1, 4]) b(j, -16, 2, 1, white);
+      panel(-12, -12, 24, 13, k, 3);
+      b(-11, -11, 22, 2, leaf);
+      b(-10, -9, 20, 2, "#f54531");
+      b(-10, -7, 20, 2, "#743225");
+      b(-9, -5, 18, 2, gold);
+      b(-9, -3, 18, 3);
+      break;
+    case 15: // sock
+      b(-2, -19, 11, 19, k);
+      b(-1, -18, 9, 17);
+      panel(-11, -8, 17, 9, k, 3);
+      b(-9, -7, 16, 6);
+      b(-10, -5, 4, 4, white);
+      b(-1, -17, 9, 3, white);
+      b(-1, -12, 9, 1, white);
+      break;
+    case 16: // planter
+      for (let j of [-6, 0, 6]) {
+        disk(j, -23 + Math.abs(j), 7, 13, leaf);
+        b(j, -21 + Math.abs(j), 2, 10, "#a4cd59");
+      }
+      panel(-9, -12, 18, 13, k);
+      b(-7, -11, 14, 11);
+      b(-10, -12, 20, 4, s);
+      b(-9, -11, 18, 1, white);
+      b(-6, -7, 2, 5, "#ffc582");
+      break;
+    case 17: // ball
+      disk(0, -20, 21, 21, k);
+      disk(0, -19, 19, 19, col);
+      b(-9, -11, 19, 3, white);
+      b(-2, -19, 4, 19, white);
+      b(-6, -16, 3, 3, white);
+      b(4, -6, 3, 3, "#9e2352");
+      break;
+    case 18: // book
+      panel(-12, -11, 24, 12, k, 2);
+      b(-11, -10, 22, 10);
+      b(-10, -6, 20, 4, white);
+      b(-10, -4, 12, 1, "#ca854b");
+      b(-7, -10, 2, 9, gold);
+      b(5, -6, 3, 8, pink);
+      break;
+    case 19: // headphones
+      disk(0, -22, 23, 21, k);
+      disk(0, -21, 21, 19, col);
+      disk(0, -17, 16, 17, k);
+      for (let j of [-9, 9]) {
+        panel(j - 4, -12, 8, 12, k, 2);
+        b(j - 3, -11, 6, 9);
+        b(j - 2, -10, 2, 5, white);
+      }
+      break;
+    case 20: // watering can
+      panel(-9, -15, 17, 16, k);
+      b(-8, -14, 15, 13);
+      b(-6, -13, 2, 9, teal);
+      b(7, -12, 6, 3);
+      b(11, -12, 2, 9);
+      b(7, -5, 6, 2);
+      for (let j = 0; j < 9; j++) b(-9 - j, -7 - j, 2, 4);
+      b(-18, -17, 5, 4, cream);
+      break;
+  }
+}

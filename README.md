@@ -18,15 +18,21 @@ Para usar um controle, conecte em um modo reconhecido pelo navegador como gamepa
 
 ## Desenvolvimento
 
-Versão 1.0.0. JavaScript, Canvas 2D, Gamepad API, Pointer Events, Web Share API e localStorage. Sem serviço externo, dependências em tempo de execução ou etapa de compilação. Execute `python3 -m http.server 8080` na raiz e abra http://localhost:8080. Para publicar, sirva o conteúdo da raiz por HTTPS. GitHub Pages usa a raiz da branch main.
+Versão 1.1.0. JavaScript, Canvas 2D, Gamepad API, Pointer Events, Web Share API e localStorage. Sem serviço externo, dependências em tempo de execução ou etapa de compilação. Execute `python3 -m http.server 8080` na raiz e abra http://localhost:8080. Para publicar, sirva o conteúdo da raiz por HTTPS. GitHub Pages usa a raiz da branch main.
 
 - index.html define a tela e as áreas seguras.
 - sprites.js desenha as folhas de animação em memória, com 8 quadros por ação e 11 ações.
 - game.js contém controles, estados, objetos, melhorias, desenho, som e persistência. Ajuste os objetos em things e os efeitos em bite, update e inspect.
-- art contém a sala e a fonte Jersey 10 com sua licença OFL. audio contém a trilha e os efeitos originais.
+- art contém a capa, a vinheta Twin Tails Duo, os quatro cenários e a fonte Jersey 10 com sua licença OFL. audio contém a trilha e os efeitos originais.
 - As estatísticas e compras ficam no navegador, na chave wasntMe.
 
 ## Teste rápido
 
 Inicie o tutorial, destrua o chinelo, aguarde sentado até o humano sair e ative os Zoomies. Verifique a escolha de uma vantagem após três inspeções, a volta do menu de pausa, o encerramento por suspeita e por tempo, a exportação do cartão e a manutenção do recorde após recarregar.
 
+
+## Versão 1.1.0
+
+A vinheta de cinco segundos pode ser pulada por tecla, toque ou botão do controle. Quando o navegador exige interação para tocar som, o vídeo inicia mudo. A partida alterna sala, cozinha, quarto e quintal. A partir da segunda volta, os objetos variam. As fases avançam após três inspeções ou na primeira inspeção depois de limpar o ambiente. O tutorial não conta como inspeção da fase.
+
+Segure o botão de morder perto dos lanches. Frango, queijo, biscoito e hambúrguer aceleram a carga de Zoomies. Maçã, melancia e cenoura diminuem a suspeita. No quarto as mordidas fazem metade do barulho e no quintal o cão corre 20% mais rápido. Os recordes e desbloqueios anteriores são mantidos.
