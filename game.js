@@ -112,10 +112,320 @@ function star(x, y, r, col = cream) {
   rect(x - 1, y - r, 2, r * 2, col);
   rect(x - 2, y - 2, 4, 4, col);
 }
-let sheets = {};
-function dog(x, y, p, scale = 1, dir = 1, id = save.dog, time = T) {
-  let key = id + ":" + save.band,
-    sh = (sheets[key] ??= spriteSheet(id, save.band));
+// Profiles are independent of purchased skills. Originals migrate on first edit.
+const fields = [
+  ["body", "Porte", ["Salsicha", "Compacto", "Atlético", "Peludinho"]],
+  [
+    "coat",
+    "Pelagem",
+    [
+      "Preto e canela",
+      "Caramelo",
+      "Chocolate",
+      "Mel",
+      "Creme",
+      "Cinza",
+      "Ruivo",
+      "Preto",
+    ],
+  ],
+  [
+    "marks",
+    "Marcas",
+    ["Sem marcas", "Malhado", "Tigrado", "Pintado", "Coração"],
+  ],
+  ["ears", "Orelhas", ["Caídas", "Em pé", "Redondas", "Peludas"]],
+  ["tail", "Cauda", ["Fina", "Enrolada", "Felpuda", "Curta"]],
+  [
+    "band",
+    "Coleira",
+    ["Vermelha", "Turquesa", "Lilás", "Dourada", "Azul", "Rosa", "Verde"],
+  ],
+  ["skill", "Talento", ["Sapateiro", "Carinha de anjo", "Mandíbula forte"]],
+];
+function template(i) {
+  return {
+    name: dogs[i],
+    body: 0,
+    coat: i,
+    marks: 0,
+    tail: 0,
+    ears: 0,
+    band: save.band,
+    skill: save.owned.includes(i) ? i : 0,
+  };
+}
+const activeDog = () => save.pets?.[save.slot] || template(save.dog);
+const petName = () => activeDog().name;
+let working,
+  slot,
+  playAfter,
+  poseIndex = 0,
+  typing = "",
+  keyIndex = 0,
+  replaceName = false;
+let cachedSheet, cachedLook;
+function sheetFor(pet) {
+  const key = [
+    pet.coat,
+    pet.ears,
+    pet.body,
+    pet.marks,
+    pet.tail,
+    pet.band,
+  ].join("/");
+  if (key !== cachedLook) {
+    cachedLook = key;
+    cachedSheet = spriteSheet(pet.coat, pet.band, pet);
+  }
+  return cachedSheet;
+}
+function openEditor(play = false) {
+  working = dogs.map((_, i) => ({ ...(save.pets?.[i] || template(i)) }));
+  slot = save.slot ?? save.dog;
+  playAfter = play;
+  poseIndex = 0;
+  screen("dogs");
+}
+function price(pet) {
+  const band = pet.band === 1 || pet.band === 2 ? 3 : 0;
+  return (
+    (save.colors.includes(pet.band) ? 0 : band) +
+    (save.owned.includes(pet.skill) ? 0 : pet.skill * 6)
+  );
+}
+function savePet() {
+  const pet = working[slot],
+    cost = price(pet);
+  if (cost > save.treats) {
+    focus = save.owned.includes(pet.skill) ? 7 : 8;
+    sound("oops");
+    return;
+  }
+  save.treats -= cost;
+  if (!save.owned.includes(pet.skill)) save.owned.push(pet.skill);
+  if (!save.colors.includes(pet.band)) save.colors.push(pet.band);
+  save.pets ??= dogs.map((_, i) => template(i));
+  save.pets[slot] = { ...pet };
+  save.slot = slot;
+  save.dog = pet.skill;
+  save.band = pet.band;
+  persist();
+  sound("woof");
+  if (playAfter) start(save.tutorial);
+  else back();
+}
+function randomPet() {
+  const pet = working[slot];
+  for (const [k, , values] of fields) {
+    if (k === "skill") continue;
+    do {
+      pet[k] = Math.floor(Math.random() * values.length);
+    } while (
+      k === "band" &&
+      [1, 2].includes(pet.band) &&
+      !save.colors.includes(pet.band)
+    );
+  }
+  sound("woof");
+}
+function rename() {
+  typing = working[slot].name;
+  replaceName = true;
+  keyIndex = 0;
+  screen("naming");
+}
+function endName(commit) {
+  if (commit && typing.trim()) working[slot].name = typing.trim();
+  screen("dogs");
+  focus = 1;
+}
+const nameKeys = [
+  ..."ABCDEFGHIJKLMNOPQRSTUVWXYZÁÉÍÓÚÃÕÇÊÔÀÜÂÈ",
+  "Espaço",
+  "Apagar",
+  "Voltar",
+  "Pronto",
+];
+function character(ch) {
+  if (ch === "Pronto") return endName(true);
+  if (ch === "Voltar") return endName(false);
+  if (ch === "Apagar") typing = replaceName ? "" : typing.slice(0, -1);
+  else {
+    if (replaceName) typing = "";
+    if (typing.length < 12)
+      typing +=
+        ch === "Espaço"
+          ? " "
+          : typing.length
+            ? ch.toLowerCase()
+            : ch.toUpperCase();
+  }
+  replaceName = false;
+}
+function nameScreen() {
+  rect(0, 0, 480, 270, "#200e24be");
+  panel(32, 11, 416, 248, ink, 7);
+  panel(35, 14, 410, 242, "#422438", 6);
+  label("Qual é o nome?", 240, 36, 23, gold);
+  panel(85, 54, 310, 29, ink);
+  label(
+    typing + (T % 1 < 0.6 ? "_" : ""),
+    240,
+    68,
+    19,
+    replaceName ? teal : cream,
+  );
+  focus = keyIndex;
+  nameKeys.forEach((ch, i) => {
+    if (i < 40)
+      btn(ch, 51 + (i % 10) * 38, 92 + 30 * Math.floor(i / 10), 36, 27, () =>
+        character(ch),
+      );
+    else
+      btn(ch, 51 + (i - 40) * 95, 216, 92, 27, () => character(ch), i === 43);
+  });
+}
+function nameNav(a) {
+  if (a === "sit" || a === "pause") return endName(false);
+  if (a === "bite" || a === "ok") return character(nameKeys[keyIndex]);
+  if (a === "left" || a === "right") {
+    const start = Math.floor(keyIndex / 10) * 10,
+      cols = start === 40 ? 4 : 10;
+    keyIndex =
+      start + ((keyIndex - start + cols + (a === "left" ? -1 : 1)) % cols);
+  }
+  if (a === "up")
+    keyIndex =
+      keyIndex < 10
+        ? 40 + Math.floor(keyIndex * 0.4)
+        : keyIndex >= 40
+          ? 30 + Math.floor((keyIndex - 40) * 2.5)
+          : keyIndex - 10;
+  if (a === "down")
+    keyIndex =
+      keyIndex >= 40
+        ? Math.floor((keyIndex - 40) * 2.5)
+        : keyIndex >= 30
+          ? 40 + Math.floor((keyIndex - 30) * 0.4)
+          : keyIndex + 10;
+}
+const previewPoses = ["idle", "run", "sit", "chew", "bark", "lie"];
+function editOption(row, d) {
+  if (row === 0) {
+    slot = (slot + d + 3) % 3;
+    return;
+  }
+  if (row === 1) return rename();
+  if (row === 9) {
+    poseIndex = (poseIndex + d + previewPoses.length) % previewPoses.length;
+    return;
+  }
+  if (row < 2 || row > 8) return;
+  const [field, , values] = fields[row - 2],
+    pet = working[slot];
+  pet[field] = (pet[field] + d + values.length) % values.length;
+}
+function editor() {
+  let pet = working[slot],
+    cost = price(pet);
+  rect(0, 0, 480, 270, "#200f23c7");
+  panel(10, 8, 460, 254, ink, 7);
+  panel(12, 10, 456, 250, cream, 6);
+  panel(14, 12, 452, 246, "#432339", 5);
+  label("Meu cachorro", 27, 30, 23, gold, "left");
+  if (device === "pad") label("X Sortear   Y Pose", 254, 30, 13, cream);
+  label(save.treats + " biscoitos", 452, 30, 15, teal, "right");
+  panel(24, 48, 192, 136, ink, 5);
+  c.save();
+  c.beginPath();
+  c.rect(27, 51, 186, 130);
+  c.clip();
+  const bg = stages[3].pic;
+  c.drawImage(bg.naturalWidth ? bg : room, 0, 0, 720, 405, -31, 13, 309, 180);
+  rect(27, 51, 186, 130, "#35152832");
+  dog(119, 166, previewPoses[poseIndex], 2.43, 1, pet);
+  c.restore();
+  label(pet.name, 120, 67, 20, cream, "center", 2, 162);
+  function option(text, x, y, w, h, i, col) {
+    let hot = focus === i;
+    buttons.push({ x, y, w, h, fn: () => editOption(i, 1) });
+    panel(x, y, w, h, hot ? gold : ink, 2);
+    let color = hot ? ink : cream;
+    if (i !== 1) {
+      label("‹", x + 10, y + h / 2, 19, color);
+      label("›", x + w - 10, y + h / 2, 19, color);
+    }
+    if (col) {
+      panel(x + 22, y + 5, 12, 12, cream, 2);
+      rect(x + 23, y + 6, 10, 10, col);
+    }
+    label(
+      text,
+      x + w / 2 + (col ? 7 : 0),
+      y + h / 2 + 1,
+      15,
+      color,
+      "center",
+      0,
+      w - (col ? 58 : 32),
+    );
+  }
+  option("Cão " + (slot + 1) + " de 3", 225, 46, 105, 24, 0);
+  option("Nome • " + pet.name, 334, 46, 121, 24, 1);
+  fields.forEach(([id, field, values], j) => {
+    const y = 74 + j * 22;
+    label(field, 227, y + 11, 14, cream, "left");
+    let color =
+      id === "coat"
+        ? coats[pet.coat][2]
+        : id === "band"
+          ? collars[pet.band]
+          : null;
+    let fee =
+      id === "skill" && !save.owned.includes(pet.skill)
+        ? pet.skill * 6
+        : id === "band" &&
+            [1, 2].includes(pet.band) &&
+            !save.colors.includes(pet.band)
+          ? 3
+          : 0;
+    option(
+      values[pet[id]] + (fee ? " • " + fee : ""),
+      298,
+      y,
+      157,
+      20,
+      j + 2,
+      color,
+    );
+  });
+  option(
+    ["Parado", "Correndo", "Sentado", "Mordendo", "Latindo", "Deitado"][
+      poseIndex
+    ],
+    24,
+    188,
+    110,
+    27,
+    9,
+  );
+  btn("Sortear", 137, 188, 79, 27, randomPet);
+  label(traits[pet.skill], 120, 232, 14, teal, "center", 0, 186);
+  btn("Voltar", 225, 232, 75, 21, back);
+  const saveTitle =
+    cost > save.treats
+      ? "Faltam " + (cost - save.treats) + " biscoitos"
+      : cost
+        ? "Salvar por " + cost + " biscoitos"
+        : playAfter
+          ? "Salvar e jogar"
+          : "Salvar e usar";
+  btn(saveTitle, 304, 232, 151, 21, savePet, true);
+}
+
+function dog(x, y, p, scale = 1, dir = 1, pet = activeDog(), time = T) {
+  let sh = sheetFor(pet);
   let fps =
     { idle: 4, sit: 7, run: 15, walk: 10, chew: 15, shake: 18, sniff: 6 }[p] ||
     6;
@@ -1103,26 +1413,39 @@ function home() {
     );
   } else {
     logo(119, 38, 0.64);
-    ["Jogar", "Cachorros", "Recordes", "Como jogar", "Configurações"].forEach(
-      (s, i) =>
-        btn(
-          s,
-          41,
-          100 + i * 28,
-          156,
-          24,
-          [
-            () => start(save.tutorial),
-            () => screen("dogs"),
-            () => screen("records"),
-            () => screen("help"),
-            () => screen("settings"),
-          ][i],
-        ),
+    if (save.pets) {
+      panel(271, 215, 149, 31, ink);
+      dog(292, 242, "idle", 0.75);
+      label(petName(), 363, 231, 17, cream, "center", 0, 97);
+    }
+    [
+      "Jogar",
+      save.pets ? "Meu cachorro" : "Criar cachorro",
+      "Recordes",
+      "Como jogar",
+      "Configurações",
+    ].forEach((s, i) =>
+      btn(
+        s,
+        41,
+        100 + i * 28,
+        156,
+        24,
+        [
+          () =>
+            save.pets || save.games > 0
+              ? start(save.tutorial)
+              : openEditor(true),
+          () => openEditor(false),
+          () => screen("records"),
+          () => screen("help"),
+          () => screen("settings"),
+        ][i],
+      ),
     );
   }
   label("TWIN TAILS", 13, 257, 12, cream, "left", 1.5);
-  label("v1.2.0", 466, 257, 10, cream, "right", 1.5);
+  label("v1.3.0", 466, 257, 10, cream, "right", 1.5);
 }
 function bar(x, y, w, value, col) {
   panel(x, y, w, 7, "#130f21", 1);
@@ -1171,17 +1494,14 @@ function world() {
       c.restore();
       if (g.inspect < g.duration - 0.32)
         label(
-          g.fail
-            ? g.cat
-              ? "Gato?!"
-              : "Loki…".replace("Loki", dogs[save.dog])
-            : "Hmm…",
+          g.fail ? (g.cat ? "Gato?!" : petName() + "…") : "Hmm…",
           47,
           59,
           14,
           cream,
           "center",
           2,
+          80,
         );
     } else {
       rect(20, 65, 52, 122, "#28152956");
@@ -1396,63 +1716,6 @@ function overlay() {
       );
     row("Voltar", 4, back);
   }
-  if (mode == "dogs") {
-    label(save.treats + " biscoitos", 240, 63, 14, teal);
-    dogs.forEach((name, i) => {
-      let x = 124 + i * 116,
-        cost = i * 6;
-      dog(x, 124, "sit", 1.5, 1, i);
-      label(name, x, 137, 16, cream);
-      label(traits[i], x, 151, 10, teal, "center", 0, 107);
-      btn(
-        save.dog == i
-          ? "Em uso"
-          : save.owned.includes(i)
-            ? "Escolher"
-            : cost + " biscoitos",
-        x - 52,
-        161,
-        104,
-        23,
-        () => {
-          if (!save.owned.includes(i)) {
-            if (cost > save.treats) {
-              sound("woof");
-              return;
-            }
-            save.owned.push(i);
-            save.treats -= cost;
-          }
-          save.dog = i;
-          persist();
-          sound("woof");
-        },
-      );
-    });
-    let next = (save.band + 1) % 3;
-    btn(
-      "Coleira " +
-        ["vermelha", "verde", "lilás"][next] +
-        (save.colors.includes(next) ? "" : " • 3 biscoitos"),
-      80,
-      202,
-      200,
-      26,
-      () => {
-        if (!save.colors.includes(next)) {
-          if (save.treats < 3) {
-            sound("woof");
-            return;
-          }
-          save.colors.push(next);
-          save.treats -= 3;
-        }
-        save.band = next;
-        persist();
-      },
-    );
-    btn("Voltar", 288, 202, 110, 26, back);
-  }
   if (mode == "perks") {
     line(
       g.stage.name +
@@ -1477,7 +1740,16 @@ function overlay() {
   }
   if (mode == "result") {
     dog(128, 142, "sit", 1.95);
-    label(dogs[save.dog] + " • " + clock(g.elapsed), 128, 157, 15, gold);
+    label(
+      petName() + " • " + clock(g.elapsed),
+      128,
+      157,
+      15,
+      gold,
+      "center",
+      0,
+      119,
+    );
     label("+" + g.reward + " biscoitos", 128, 174, 14, teal);
     label(g.rank, 296, 71, 19, teal, "center", 0, 213);
     [
@@ -1509,18 +1781,8 @@ async function share() {
     b.fillText(str, 180, y, 295);
   }
   print("WASN'T ME!", 62, 42, gold);
-  b.drawImage(
-    sheets[save.dog + ":" + save.band],
-    0,
-    80,
-    64,
-    40,
-    108,
-    62,
-    144,
-    90,
-  );
-  print(dogs[save.dog] + " • " + g.rank, 178, 24, teal);
+  b.drawImage(sheetFor(activeDog()), 0, 80, 64, 40, 108, 62, 144, 90);
+  print(petName() + " • " + g.rank, 178, 24, teal);
   print("Tempo sozinho em casa   " + clock(g.elapsed), 206, 17);
   print(
     g.broken + " estragos • " + g.eaten + " lanches • " + g.safe + " fugas",
@@ -1559,6 +1821,13 @@ function press(a) {
     screen("menu");
     sound("pop");
     return;
+  }
+  if (mode === "naming") return nameNav(a);
+  if (mode === "dogs") {
+    if (a === "bark") return randomPet();
+    if (a === "zoom") return editOption(9, 1);
+    if ((a === "left" || a === "right") && focus <= 9 && focus !== 1)
+      return editOption(focus, a === "left" ? -1 : 1);
   }
   if (mode == "play") {
     if (a == "pause") screen("pause");
@@ -1614,6 +1883,16 @@ const keys = {
   Escape: "pause",
 };
 window.onkeydown = (e) => {
+  if (mode === "naming") {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    e.preventDefault();
+    if (e.key === "Enter") return endName(true);
+    if (e.key === "Escape") return endName(false);
+    if (e.key === "Backspace") return character("Apagar");
+    if (/^[A-Za-zÀ-ÖØ-öø-ÿ0-9 '-]$/.test(e.key)) return character(e.key);
+    if (e.key.startsWith("Arrow")) return nameNav(keys[e.code]);
+    return;
+  }
   let a = keys[e.code];
   if (!a && mode != "title" && mode != "intro") return;
   e.preventDefault();
@@ -1640,6 +1919,17 @@ canvas.onpointerdown = (e) => {
     let n = buttons.findIndex(inside);
     if (n >= 0) {
       focus = n;
+      if (mode === "naming") keyIndex = n;
+      if (mode === "dogs" && n <= 9 && n !== 1) {
+        const b = buttons[n],
+          r = canvas.getBoundingClientRect();
+        editOption(
+          n,
+          ((e.clientX - r.left) * 480) / r.width < b.x + b.w * 0.25 ? -1 : 1,
+        );
+        sound("pop", 0.28);
+        return;
+      }
       press("ok");
     }
     return;
@@ -1655,7 +1945,10 @@ canvas.onpointermove = (e) => {
   let inside = locate(e);
   if (mode != "play") {
     let n = buttons.findIndex(inside);
-    if (n >= 0 && e.pointerType == "mouse") focus = n;
+    if (n >= 0 && e.pointerType == "mouse") {
+      focus = n;
+      if (mode === "naming") keyIndex = n;
+    }
   } else if (["left", "right"].includes(touches.get(e.pointerId)))
     for (let a of ["left", "right"])
       if (controls[a] && inside(controls[a])) touches.set(e.pointerId, a);
@@ -1731,6 +2024,8 @@ function frame(now) {
     c.translate(Math.round(rnd(-2, 2)), Math.round(rnd(-1, 1)));
   base();
   if (mode == "title" || mode == "menu") home();
+  else if (mode === "dogs") editor();
+  else if (mode === "naming") nameScreen();
   else if (mode == "play") {
     world();
     if (g.arrival > 0) {

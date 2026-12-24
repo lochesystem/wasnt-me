@@ -2,7 +2,7 @@
 
 [**Jogar no navegador**](https://lochesystem.github.io/wasnt-me/)
 
-Faça o maior estrago possível em três minutos. Quando ouvir os passos, segure o botão de sentar até o humano ir embora. O prejuízo pode valer até 5× nos últimos instantes. A 100% de suspeita a partida acaba. A cada fase escolha uma nova vantagem. Desbloqueie Lucky, Ragnarok e coleiras com os biscoitos do relatório final.
+Faça o maior estrago possível em três minutos. Quando ouvir os passos, segure o botão de sentar até o humano ir embora. O prejuízo pode valer até 5× nos últimos instantes. A 100% de suspeita a partida acaba. A cada fase escolha uma nova vantagem. Desbloqueie talentos e coleiras com os biscoitos do relatório final.
 
 | Ação | Teclado | Gamepad padrão / GameSir | Tela |
 |---|---|---|---|
@@ -18,7 +18,7 @@ Para usar um controle, conecte em um modo reconhecido pelo navegador como gamepa
 
 ## Desenvolvimento
 
-Versão 1.2.0. JavaScript, Canvas 2D, Gamepad API, Pointer Events, Web Share API e localStorage. Sem serviço externo, dependências em tempo de execução ou etapa de compilação. Execute `python3 -m http.server 8080` na raiz e abra http://localhost:8080. Para publicar, sirva o conteúdo da raiz por HTTPS. GitHub Pages usa a raiz da branch main.
+Versão 1.3.0. JavaScript, Canvas 2D, Gamepad API, Pointer Events, Web Share API e localStorage. Sem serviço externo, dependências em tempo de execução ou etapa de compilação. Execute `python3 -m http.server 8080` na raiz e abra http://localhost:8080. Para publicar, sirva o conteúdo da raiz por HTTPS. GitHub Pages usa a raiz da branch main.
 
 - index.html define a tela e as áreas seguras.
 - sprites.js desenha as folhas de animação em memória, com 8 quadros por ação e 11 ações.
@@ -49,3 +49,9 @@ Cada ambiente tem nove itens exclusivos, sete por visita. Comer e destruir conta
 | Quintal | 5 | Saia da faixa antes do jato. Se molhado, o cão fica mais lento por 2,5 segundos. |
 
 O tutorial e as inspeções interrompem os perigos do ambiente. Na segunda volta, a posição dos objetos muda e dois novos itens entram em cada fase.
+
+## Versão 1.3.0
+
+Em Criar cachorro ou Meu cachorro, escolha um dos três espaços e edite o nome, porte, pelagem, marcas, orelhas, cauda, coleira e talento. Salve o cão selecionado antes de editar o próximo. A primeira partida de um novo jogador abre o criador. O perfil fica no navegador, junto dos recordes e desbloqueios existentes.
+
+Use cima e baixo para trocar de opção e esquerda e direita para alterar o valor. No controle, X sorteia o visual e Y muda a pose. O teclado na tela permite escolher um nome com até 12 caracteres. As aparências são independentes dos talentos. Os bônus e as coleiras já comprados valem para os três perfis.

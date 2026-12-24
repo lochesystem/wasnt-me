@@ -3,6 +3,20 @@ const coats = [
   ["#181425", "#292334", "#40374a", "#665465", "#a74927", "#e67b30", "#ffb951"],
   ["#52232b", "#ac4920", "#df722d", "#ffab42", "#bb5b22", "#ffb849", "#ffe19d"],
   ["#321a26", "#542b2a", "#794335", "#ae6840", "#b35727", "#e98b41", "#ffd183"],
+  ["#563738", "#c59a6b", "#ecc28b", "#ffe9b3", "#a36943", "#fff0c8", "#fff7df"],
+  ["#493744", "#e5d9c4", "#fff2da", "#ffffff", "#9f735d", "#c08a64", "#f6bc85"],
+  ["#222231", "#566074", "#818aa1", "#acbed2", "#b6b0ac", "#f0ece3", "#fff7ed"],
+  ["#281822", "#80422b", "#b76137", "#e89351", "#673221", "#ffecd1", "#fff7df"],
+  ["#10101b", "#201f29", "#363441", "#544f60", "#312a36", "#504552", "#665c69"],
+];
+const collars = [
+  "#f64442",
+  "#19d7b9",
+  "#db78ff",
+  "#ffae26",
+  "#5586ff",
+  "#ff74a8",
+  "#72d250",
 ];
 const poses = [
   "idle",
@@ -17,14 +31,18 @@ const poses = [
   "walk",
   "shake",
 ];
-function spriteSheet(id, band) {
+function spriteSheet(
+  id,
+  band,
+  { body = 0, ears = 0, marks = 0, tail = 0 } = {},
+) {
   const sheet = document.createElement("canvas");
   sheet.width = 512;
   sheet.height = poses.length * 40;
   const c = sheet.getContext("2d"),
     [k, b, d, h, m, t, l] = coats[id],
     black = "#100e19",
-    red = ["#f64442", "#19d7b9", "#db78ff"][band];
+    red = collars[band];
   function box(col, x, y, w = 1, a = 1) {
     c.fillStyle = col;
     c.fillRect(Math.round(x), Math.round(y), w, a);
@@ -47,6 +65,9 @@ function spriteSheet(id, band) {
     for (let f = 0; f < 8; f++) {
       c.save();
       c.translate(f * 64, row * 40);
+      c.beginPath();
+      c.rect(0, 0, 64, 40);
+      c.clip();
       let sit = s == "sit" || s == "caught",
         lie = s == "lie",
         bite = ["chew", "shake", "sniff"].includes(s),
@@ -55,17 +76,33 @@ function spriteSheet(id, band) {
         wag = Math.sin((f * Math.PI) / 4),
         lift = [0, -1, -2, -1, 0, -1, -2, -1][f],
         bob = run ? lift : lie ? 6 : sit ? 2 : f < 4 ? 0 : 1;
-      let y = 18 + bob,
+      let shorten = body === 1 ? 8 : body === 2 ? 5 : body === 3 ? 4 : 0;
+      let y = 18 + bob - (body === 2 && !sit && !lie ? 4 : 0),
         front = sit ? 35 : 42,
-        rear = sit ? 25 : 18;
+        rear = sit ? 25 : 18 + shorten;
       // tapered waving tail
       let tx = rear - 9,
         ty = y + (sit ? 11 : 3),
         tip = ty + (sit ? -4 : -9) + Math.round(wag * 5);
-      line(k, rear - 4, ty + 1, tx - 4, ty - 1, 3);
-      line(k, tx - 4, ty - 1, tx - 8, tip, 2);
-      line(d, tx - 3, ty - 1, tx - 8, tip);
-      box(t, tx - 8, tip, 2);
+      if (tail === 1) {
+        line(k, rear - 4, ty, tx, ty - 6, 4);
+        oval(k, tx, ty - 13, 10, 10);
+        oval(d, tx, ty - 12, 8, 7);
+        oval(k, tx + 1, ty - 10, 4, 4);
+        box(l, tx - 3, ty - 11, 4, 2);
+      } else if (tail === 2) {
+        line(k, rear - 4, ty, tx - 5, tip - 1, 5);
+        line(d, rear - 4, ty, tx - 5, tip, 3);
+        oval(l, tx - 5, tip - 1, 5, 5);
+      } else if (tail === 3) {
+        oval(k, rear - 6, ty - 4, 7, 6);
+        oval(d, rear - 7, ty - 3, 5, 3);
+      } else {
+        line(k, rear - 4, ty + 1, tx - 4, ty - 1, 3);
+        line(k, tx - 4, ty - 1, tx - 8, tip, 2);
+        line(d, tx - 3, ty - 1, tx - 8, tip);
+        box(t, tx - 8, tip, 2);
+      }
       function leg(x, p, far) {
         let a = (p + f) % 8,
           dx = run
@@ -84,11 +121,48 @@ function spriteSheet(id, band) {
       }
       leg(rear + 4, 0, true);
       leg(front + 4, 4, true);
-      oval(k, 30, y, sit ? 24 : 37, 15);
-      oval(b, 30, y + 1, sit ? 22 : 35, 12);
-      oval(d, 29, y + 1, sit ? 17 : 29, 5);
-      box(h, 22, y + 1, 12);
-      box(h, 17, y + 2, 4);
+      let mid = sit ? 30 : 30 + shorten / 2,
+        width = sit ? 24 : 37 - shorten;
+      oval(k, mid, y, width, 15);
+      oval(b, mid, y + 1, width - 2, 12);
+      oval(d, mid - 1, y + 1, width - 8, 5);
+      box(h, mid - 6, y + 1, 10);
+      if (body === 3) {
+        for (let j = 0; j < 4; j++) {
+          oval(b, mid - 9 + j * 6, y - 2, 9, 9);
+          oval(d, mid - 9 + j * 6, y - 2, 7, 5);
+          oval(b, mid - 7 + j * 5, y + 8, 8, 8);
+        }
+      }
+      const light = id === 4 || id === 3 ? "#7f4028" : "#fff2cf",
+        patch = id === 0 || id === 7 || id === 2 ? "#bc6633" : "#3a2430";
+      if (marks === 1) {
+        oval(light, mid - 3, y + 1, 9, 10);
+        oval(light, mid + 3, y + 7, 7, 6);
+      }
+      if (marks === 2) {
+        for (let j of [-6, 0, 6]) {
+          line(patch, mid + j, y + 1, mid + j - 2, y + 7, 2);
+          box(patch, mid + j - 2, y + 8);
+        }
+      }
+      if (marks === 3) {
+        for (let [a, v] of [
+          [-7, 3],
+          [-3, 8],
+          [1, 1],
+          [5, 7],
+        ]) {
+          oval(patch, mid + a, y + v, 4, 4);
+          box(light, mid + a + 2, y + v, 2, 2);
+        }
+      }
+      if (marks === 4) {
+        oval(light, mid - 3, y + 3, 6, 5);
+        oval(light, mid + 2, y + 3, 6, 5);
+        for (let j = 0; j < 6; j++)
+          box(light, mid - 5 + j, y + 7 + j, 11 - 2 * j);
+      }
       oval(k, front, y - 4, 14, 19);
       oval(b, front, y - 3, 12, 16);
       oval(m, front + 4, y + 2, 6, 10);
@@ -115,16 +189,12 @@ function spriteSheet(id, band) {
               : s == "bark"
                 ? 2
                 : 5 + bob;
-      if (s == "shake") x += Math.round(3 * wag);
+      if (s == "shake") x += Math.round(2 * wag);
+      x = Math.min(x, 45);
       if (s == "caught") z += 4;
       if (bite || lie) {
         oval(b, front + 2, 20, 14, 12);
         line(red, front - 4, 20, front - 4, 29, 2);
-      } else {
-        box(k, front - 7, y - 2, 15, 5);
-        box(red, front - 7, y - 2, 15, 3);
-        box("#ffcb73", front + 4, y + 1, 3, 3);
-        box("#fff4ad", front + 4, y + 1);
       }
       // head, brow, cheek and snout
       oval(k, x, z, 20, 18);
@@ -166,14 +236,54 @@ function spriteSheet(id, band) {
         box("#92583b", x + 4, z + 10);
         if (s == "caught") box("white", x + 3, z + 7, 1, 4);
       }
-      // floppy ear, with separate follow-through on the run
-      let ex = x - 7 - (run ? 4 - lift : bite ? 1 : 0),
-        ey = z + (run ? 3 + lift : 4);
-      line(k, x - 8, z + 4, ex - 4, ey + 5, 7);
-      oval(k, ex, ey, 11, 16);
-      oval(b, ex - 1, ey + 1, 9, 13);
-      oval(d, ex - 2, ey + 1, 6, 10);
-      box(h, ex - 4, ey + 3, 2, 4);
+      if (marks === 1 || marks === 3) {
+        box(light, x, z + 1, 3, 7);
+        box(light, x + 1, z + 7, 2, 3);
+      }
+      if (marks === 2) {
+        box(patch, x - 2, z + 1, 2, 5);
+        box(patch, x + 1, z + 1, 1, 3);
+      }
+      if (ears === 1) {
+        for (let i = 0; i < 12; i++) {
+          let size = 2 + Math.floor(i * 0.8),
+            top = Math.max(0, z - 5);
+          box(k, x - 10, top + i, size);
+          if (i > 1) box(d, x - 9, top + i, size - 2);
+          if (i > 4) box("#d78879", x - 8, top + i, size - 5);
+        }
+        oval(b, x - 7, z + 7, 8, 6);
+      } else if (ears === 2) {
+        oval(k, x - 7, z + 2, 12, 11);
+        oval(d, x - 7, z + 3, 10, 8);
+        oval(b, x - 8, z + 5, 8, 7);
+        box(h, x - 10, z + 4, 5);
+      } else if (ears === 3) {
+        let a = x - 7 - (run ? 3 : 0);
+        for (let j = 0; j < 3; j++) {
+          oval(k, a - 3 + j * 3, z + 3, 8, 17 - j);
+          oval(d, a - 3 + j * 3, z + 4, 6, 14 - j);
+          box(b, a - 4 + j * 3, z + 9, 2, 8 - j);
+        }
+      } else {
+        // floppy ear, with separate follow-through on the run
+        let ex = x - 7 - (run ? 4 - lift : bite ? 1 : 0),
+          ey = z + (run ? 3 + lift : 4);
+        line(k, x - 8, z + 4, ex - 4, ey + 5, 7);
+        oval(k, ex, ey, 11, 16);
+        oval(b, ex - 1, ey + 1, 9, 13);
+        oval(d, ex - 2, ey + 1, 6, 10);
+        box(h, ex - 4, ey + 3, 2, 4);
+      }
+      if (!bite && !lie) {
+        const neck = z + 17;
+        box(k, front - 5, neck - 1, 13, 4);
+        box(red, front - 5, neck, 13, 2);
+        box("#fff6d6", front - 4, neck, 3, 1);
+        box("#844126", front + 4, neck + 2, 4, 4);
+        box("#ffcb41", front + 4, neck + 2, 3, 3);
+        box("#fff3a0", front + 4, neck + 2);
+      }
       c.restore();
     }
   return sheet;
