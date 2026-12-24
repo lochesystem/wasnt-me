@@ -61,10 +61,11 @@
         inset: 0 auto auto 0;
         width: 100%;
         aspect-ratio: 16/9;
-        background: #fef7e8;
+        background: #fef5bf;
         pointer-events: none;
       }
-      #skip {
+      #skip,
+      #unmute {
         position: absolute;
         right: 3%;
         top: 6%;
@@ -75,6 +76,12 @@
         font: clamp(15px, 2.1vw, 26px) Pixel;
         pointer-events: none;
       }
+      #unmute {
+        left: 3%;
+        right: auto;
+        pointer-events: auto;
+        cursor: pointer;
+      }
     </style>
   </head>
   <body>
@@ -84,17 +91,14 @@
         height="810"
         aria-label="Wasn't Me! Use as setas e Espaço para jogar"
       ></canvas>
-      <video
-        playsinline
-        preload="auto"
-        id="intro"
-        src="art/twintails.mp4"
-        disablepictureinpicture
-      ></video
+      <video playsinline preload="auto" id="intro" disablepictureinpicture>
+        <source src="art/twin-tails.webm" type="video/webm" />
+        <source src="art/twin-tails.mp4" type="video/mp4" /></video
       ><span id="skip">Pular ›</span>
+      <button id="unmute" hidden>Ativar som</button>
       <aside>Gire o celular para jogar de lado</aside>
     </main>
     <script src="sprites.js?v=110"></script>
-    <script src="game.js?v=110"></script>
+    <script src="game.js?v=111"></script>
   </body>
 </html>

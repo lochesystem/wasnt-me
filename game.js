@@ -1486,10 +1486,18 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 const intro = document.querySelector("#intro");
+const unmute = document.querySelector("#unmute");
+unmute.onclick = () => {
+  if (mode !== "intro") return;
+  intro.muted = false;
+  unmute.hidden = true;
+  intro.play().catch(endIntro);
+};
 function endIntro() {
   if (mode !== "intro") return;
   intro.pause();
   intro.hidden = true;
+  unmute.hidden = true;
   document.querySelector("#skip").hidden = true;
   screen("title");
 }
@@ -1498,6 +1506,7 @@ intro.muted = !save.fx;
 intro.play().catch(() => {
   if (mode === "intro") {
     intro.muted = true;
+    unmute.hidden = !save.fx;
     intro.play().catch(endIntro);
   }
 });
